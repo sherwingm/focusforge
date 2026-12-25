@@ -40,6 +40,7 @@
         </div>
         <div class="selects-row">
           <select id="tag-select" title="Tag"></select>
+          <button id="btn-manage-tags" class="ghost" type="button" title="Add, edit or delete tags">✎ Tags</button>
           <select id="task-select" title="Task"></select>
         </div>
         <div class="time-display" id="time-display">25:00</div>
@@ -84,6 +85,7 @@
         <select id="task-tag"></select>
         <input id="task-est" type="number" min="1" value="1" title="Estimated pomodoros"/>
         <button id="task-add-btn" class="primary">Add</button>
+          <button id="btn-manage-tags-tasks" class="ghost" type="button" title="Add, edit or delete tags">✎ Tags</button>
       </div>
       <div id="task-list"></div>
     </div>
@@ -152,6 +154,22 @@
     </div>
   </section>
 </main>
+
+<!-- ============ TAG MANAGER (side drawer) ============ -->
+<div id="tag-drawer-backdrop" hidden></div>
+<aside id="tag-drawer" hidden aria-label="Manage tags">
+  <div class="tag-drawer-head">
+    <h3>Tags</h3>
+    <button id="tag-drawer-close" class="xbtn" type="button" title="Close">✕</button>
+  </div>
+  <p class="muted">Your own tags — nothing is fixed. Rename or recolour inline (applies everywhere instantly). Deleting a tag untags its tasks and sessions; the sessions themselves are kept.</p>
+  <div class="tag-add-row">
+    <input id="tag-new-name" type="text" placeholder="New tag name…" maxlength="40"/>
+    <input id="tag-new-color" type="color" value="#4a83ff" title="Tag colour"/>
+    <button id="tag-add-btn" class="primary" type="button">Add</button>
+  </div>
+  <div id="tag-list"></div>
+</aside>
 
 <div class="tooltip" id="tooltip"></div>
 <div class="toast" id="toast"></div>

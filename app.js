@@ -472,7 +472,7 @@ function refreshSelects(){
   var tagSel = document.getElementById('tag-select');
   var taskSel = document.getElementById('task-select');
   var taskTag = document.getElementById('task-tag');
-  var prevTag = tagSel.value, prevTask = taskSel.value;
+  var prevTag = tagSel.value, prevTask = taskSel.value, prevTaskTag = taskTag.value;
   var optTags = '<option value="none">No tag</option>' + store.tags.map(function(t){
     return '<option value="' + t.id + '">' + escapeHtml(t.name) + '</option>';
   }).join('');
@@ -483,6 +483,7 @@ function refreshSelects(){
     return '<option value="' + t.id + '">' + escapeHtml(t.title) + (tag ? ' (' + escapeHtml(tag.name) + ')' : '') + ' [' + (t.doneCount || 0) + '/' + t.est + ']</option>';
   }).join('');
   if (store.tags.some(function(t){ return t.id === prevTag; })) tagSel.value = prevTag;
+  if (store.tags.some(function(t){ return t.id === prevTaskTag; })) taskTag.value = prevTaskTag;
   if (open.some(function(t){ return t.id === prevTask; })) taskSel.value = prevTask;
 }
 function renderTasks(){
@@ -503,6 +504,46 @@ function renderTasks(){
       '<button class="xbtn" data-act="del" title="Delete">✕</button>' +
       '</div>';
   }).join('');
+}
+/* ---- tag manager: tags are fully user-defined (add / rename / recolour / delete) ---- */
+function renderTagManager(){
+  var el = document.getElementById('tag-list');
+  if (!el) return;
+  if (!store.tags.length) { el.innerHTML = '<div class="empty">No tags yet — create your first one above.</div>'; return; }
+  var sorted = store.tags.slice().sort(function(a, b){ return a.name.localeCompare(b.name); });
+  el.innerHTML = sorted.map(function(t){
+    var c = t.color || '#4a83ff';
+    return '<div class="tag-row" data-id="' + t.id + '">' +
+      '<input type="color" data-field="color" value="' + escapeHtml(c) + '" title="Tag colour"/>' +
+      '<input type="text" data-field="name" value="' + escapeHtml(t.name) + '" maxlength="40" title="Tag name — edit, then click away to save"/>' +
+      '<span class="tagchip" style="background:' + escapeHtml(c) + '22;color:' + escapeHtml(c) + ';border:1px solid ' + escapeHtml(c) + '55">' + escapeHtml(t.name) + '</span>' +
+      '<button class="del" data-act="del" type="button" title="Delete this tag">Delete</button></div>';
+  }).join('');
+}
+function openTagManager(){
+  renderTagManager();
+  document.getElementById('tag-drawer').hidden = false;
+  document.getElementById('tag-drawer-backdrop').hidden = false;
+  var n = document.getElementById('tag-new-name'); if (n) n.focus();
+}
+function closeTagManager(){
+  document.getElementById('tag-drawer').hidden = true;
+  document.getElementById('tag-drawer-backdrop').hidden = true;
+}
+function tagNameTaken(name, exceptId){
+  var n = name.trim().toLowerCase();
+  return store.tags.some(function(t){ return t.id !== exceptId && t.name.trim().toLowerCase() === n; });
+}
+function addTag(){
+  var nameEl = document.getElementById('tag-new-name');
+  var name = nameEl.value.trim();
+  if (!name) { toast('Give the tag a name'); nameEl.focus(); return; }
+  if (tagNameTaken(name, null)) { toast('A tag with that name already exists'); return; }
+  var color = document.getElementById('tag-new-color').value || '#4a83ff';
+  store.tags.push({ id: uid(), name: name, color: color, updated: Date.now() });
+  nameEl.value = '';
+  save(); renderAll(); renderTagManager();
+  toast('Tag "' + name + '" added — pick it from the tag dropdown');
 }
 function renderSettings(){
   var st = store.settings;
@@ -621,6 +662,43 @@ document.getElementById('task-list').addEventListener('click', function(e){
   else if (e.target.type === 'checkbox') { t.done = e.target.checked; }
   else return;
   save(); renderAll();
+});
+
+/* tag manager */
+['btn-manage-tags', 'btn-manage-tags-tasks'].forEach(function(id){
+  var b = document.getElementById(id);
+  if (b) b.addEventListener('click', openTagManager);
+});
+document.getElementById('tag-drawer-close').addEventListener('click', closeTagManager);
+document.getElementById('tag-drawer-backdrop').addEventListener('click', closeTagManager);
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeTagManager(); });
+document.getElementById('tag-add-btn').addEventListener('click', addTag);
+document.getElementById('tag-new-name').addEventListener('keydown', function(e){ if (e.key === 'Enter') addTag(); });
+document.getElementById('tag-list').addEventListener('change', function(e){
+  var row = e.target.closest('.tag-row'); if (!row) return;
+  var tag = store.tags.find(function(x){ return x.id === row.dataset.id; }); if (!tag) return;
+  var field = e.target.dataset.field;
+  if (field === 'name') {
+    var name = e.target.value.trim();
+    if (!name) { toast('Tag name cannot be empty'); renderTagManager(); return; }
+    if (tagNameTaken(name, tag.id)) { toast('A tag with that name already exists'); renderTagManager(); return; }
+    tag.name = name;
+  } else if (field === 'color') {
+    tag.color = e.target.value;
+  } else return;
+  tag.updated = Date.now();
+  save(); renderAll(); renderTagManager();
+});
+document.getElementById('tag-list').addEventListener('click', function(e){
+  var btn = e.target.closest('button[data-act="del"]'); if (!btn) return;
+  var row = e.target.closest('.tag-row'); if (!row) return;
+  var tag = store.tags.find(function(x){ return x.id === row.dataset.id; }); if (!tag) return;
+  if (!confirm('Delete tag "' + tag.name + '"?\n\nTasks and sessions using it will become untagged. The sessions themselves are kept.')) return;
+  store.tags = store.tags.filter(function(x){ return x.id !== tag.id; });
+  store.sessions.forEach(function(s){ if (s.tagId === tag.id) s.tagId = ''; });
+  store.tasks.forEach(function(t){ if (t.tagId === tag.id) { t.tagId = 'none'; t.updated = Date.now(); } });
+  save(); renderAll(); renderTagManager();
+  toast('Tag "' + tag.name + '" deleted');
 });
 
 /* settings */
