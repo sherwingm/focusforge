@@ -128,7 +128,7 @@ function confettiInit(){
 function confettiBurst(){
   confettiInit();
   if (!Confetti.ctx) return;
-  var colors = ['#00f2ff','#38f6ff','#bc13fe','#d946ef','#ffd700','#ffffff'];
+  var colors = ['#3ecf8e','#24b47e','#4ade80','#ffd700','#ffffff','#e6eaf2'];
   Confetti.particles = [];
   for (var i = 0; i < 90; i++) {
     Confetti.particles.push({
@@ -165,7 +165,7 @@ function confettiTick(){
 
 /* mode color */
 function modeColor(){
-  return R.mode === 'long' ? 'calm' : 'cyan';
+  return R.mode === 'long' ? 'calm' : 'emerald';
 }
 function focusedSoFar(){
   var now = Date.now();
@@ -194,30 +194,9 @@ function updateTimeDisplay(){
   syncPip();
 }
 
-/* pulse the start button while running */
-var pulseFrame = null;
-function startPulse(){
-  if (pulseFrame) return;
-  var btn = document.getElementById('btn-start');
-  if (!btn) return;
-  var dir = 1, a = 1;
-  function tick(){
-    a += dir * 0.015;
-    if (a >= 1.12) { dir = -1; a = 1.12; }
-    if (a <= 1.0)  { dir = 1;  a = 1.0; }
-    var base = R.mode === 'long' ? 'rgba(188,19,254,' : 'rgba(0,242,255,';
-    var alpha = Math.max(0, 0.5 - (a - 1));
-    btn.style.boxShadow = '0 0 ' + (20 + (a-1)*60) + 'px ' + base + alpha + ')';
-    pulseFrame = requestAnimationFrame(tick);
-  }
-  pulseFrame = requestAnimationFrame(tick);
-}
-function stopPulse(){
-  if (!pulseFrame) return;
-  cancelAnimationFrame(pulseFrame); pulseFrame = null;
-  var btn = document.getElementById('btn-start');
-  if (btn) btn.style.boxShadow = '';
-}
+/* no pulse — Supabase style: flat, precise, no breathing animations */
+function startPulse(){}
+function stopPulse(){}
 
 /* number counting animation for KPI values */
 function countEl(el, from, to, durMs){
@@ -937,15 +916,15 @@ function openPip(fromAuto){
   if (Pip.win && !Pip.win.closed) { try { Pip.win.focus(); } catch (e) {} return Promise.resolve(true); }
   return window.documentPictureInPicture.requestWindow({ width: 280, height: 190 }).then(function(win){
     Pip.win = win;
-    var css = 'body{margin:0;background:#050507;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;display:flex}' +
+    var css = 'body{margin:0;background:#0a0a0f;color:#e6eaf2;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;display:flex}' +
       '.pip{margin:auto;text-align:center}' +
-      '.pip-mode{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#94a3b8}' +
-      '.pip-time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:46px;font-weight:800;margin:4px 0 12px}' +
+      '.pip-mode{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#94a3b8}' +
+      '.pip-time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:46px;font-weight:600;margin:4px 0 12px}' +
       '.pip-row{display:flex;gap:8px;justify-content:center}' +
-      '.pip button{font:inherit;font-size:13px;padding:8px 18px;border-radius:10px;border:1px solid #334155;background:#0a0a0f;color:#94a3b8;cursor:pointer}' +
-      '.pip button:hover{color:#ffffff;border-color:#00f2ff;background:#0f172a}' +
-      '#pip-toggle{background:#00f2ff;border-color:#00f2ff;color:#000;font-weight:900}' +
-      '#pip-toggle:hover{filter:brightness(1.15)}' +
+      '.pip button{font:inherit;font-size:13px;padding:8px 18px;border-radius:6px;border:1px solid #334155;background:#0f0f13;color:#94a3b8;cursor:pointer}' +
+      '.pip button:hover{color:#e6eaf2;border-color:#334155;background:#141822}' +
+      '#pip-toggle{background:#3ecf8e;border-color:#3ecf8e;color:#000;font-weight:500}' +
+      '#pip-toggle:hover{background:#24b47e}' +
       '#pip-stop{background:#1a1018;border-color:#4a1d1d;color:#fb7185}' +
       '#pip-stop:hover{border-color:#f472b6;color:#fff}';
     win.document.head.innerHTML = '<style>' + css + '</style>';
