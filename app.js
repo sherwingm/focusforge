@@ -27,6 +27,13 @@ function loadStore(){
         d.settings = Object.assign(d.settings, s.settings || {});
         d.tags = s.tags || []; d.tasks = s.tasks || [];
         d.sessions = s.sessions || []; d.cycle = s.cycle || 0;
+        // Pick up sessions added to the bundled history after this device first imported it
+        // (matched by fingerprint, so nothing is ever added twice).
+        var addedSeed = mergeSeedMissing(d);
+        if (addedSeed) {
+          try { localStorage.setItem(LS_KEY, JSON.stringify(d)); } catch (e) {}
+          d._seedAdded = addedSeed;
+        }
         return d;
       }
     }
@@ -493,34 +500,40 @@ function seedSummary(){
   window.FOCUSFORGE_SEED.sessions.forEach(function(s){ sec += s.dur || 0; });
   return { n: n, hm: hm(sec) };
 }
-function importSeed(){
-  if (!window.FOCUSFORGE_SEED) return;
+/* Merge bundled history into a store without duplicating anything.
+   Returns how many sessions were added. */
+function mergeSeedMissing(s){
+  if (!window.FOCUSFORGE_SEED) return 0;
   var seed = window.FOCUSFORGE_SEED;
-  var added = 0, skipped = 0;
-  var existing = {};
-  store.sessions.forEach(function(s){ if (s.fp) existing[s.fp] = 1; });
+  var have = {};
+  s.sessions.forEach(function(x){ if (x.fp) have[x.fp] = 1; });
   var tagByName = {};
   seed.tags.forEach(function(t){
-    var found = store.tags.find(function(x){ return x.name === t.name; });
-    if (!found) {
-      found = { id: uid(), name: t.name, color: t.color };
-      store.tags.push(found);
-    }
+    var found = s.tags.find(function(x){ return x.name === t.name; });
+    if (!found) { found = { id: uid(), name: t.name, color: t.color }; s.tags.push(found); }
     tagByName[t.name] = found;
   });
-  seed.sessions.forEach(function(s){
-    var fp = hash(s.st + '|' + s.en + '|' + s.dur + '|' + (s.tag || ''));
-    if (existing[fp]) { skipped++; return; }
-    existing[fp] = 1;
-    var tg = s.tag ? tagByName[s.tag] : null;
-    store.sessions.push({
-      id: uid(), st: s.st, en: s.en, dur: s.dur || 0,
+  var added = 0;
+  seed.sessions.forEach(function(x){
+    var fp = hash(x.st + '|' + x.en + '|' + x.dur + '|' + (x.tag || ''));
+    if (have[fp]) return;
+    have[fp] = 1;
+    var tg = x.tag ? tagByName[x.tag] : null;
+    s.sessions.push({
+      id: uid(), st: x.st, en: x.en, dur: x.dur || 0,
       tagId: tg ? tg.id : '', taskId: '',
-      type: s.type || 'pomodoro', done: !!s.done, desc: s.desc || '',
-      source: s.source || 'studyfoc', fp: fp
+      type: x.type || 'pomodoro', done: !!x.done, desc: x.desc || '',
+      source: x.source || 'studyfoc', fp: fp
     });
     added++;
   });
+  if (added) s.sessions.sort(function(a, b){ return a.st - b.st; });
+  return added;
+}
+function importSeed(){
+  if (!window.FOCUSFORGE_SEED) return;
+  var added = mergeSeedMissing(store);
+  var skipped = window.FOCUSFORGE_SEED.sessions.length - added;
   save();
   renderAll();
   toast('Imported ' + added + ' sessions' + (skipped ? ' (' + skipped + ' duplicates skipped)' : ''));
@@ -1064,4 +1077,8 @@ renderYt();
 if (store._autoImported) {
   delete store._autoImported;
   setTimeout(function(){ toast('Imported your StudyFoc.us history — ' + store.sessions.length + ' sessions'); }, 300);
+} else if (store._seedAdded) {
+  var seedAddedN = store._seedAdded;
+  delete store._seedAdded;
+  setTimeout(function(){ toast('Added ' + seedAddedN + ' new session' + (seedAddedN > 1 ? 's' : '') + ' from your bundled history'); }, 300);
 }
