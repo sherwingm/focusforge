@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<style>
+  :root { --bg:#0b0e14; --card:#12161f; --border:#232a38; --text:#e6eaf2; --muted:#8b94a7; --accent:#4a83ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; width:280px; background:var(--bg); color:var(--text);
+    font:13px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; padding:16px; }
+  h3 { margin:0 0 10px; font-size:14px; }
+  .row { display:flex; gap:8px; margin-bottom:8px; }
+  .status { padding:9px 12px; border:1px solid var(--border); border-radius:9px;
+    background:var(--card); margin-bottom:12px; font-size:12.5px; color:var(--muted); }
+  .status b { color:var(--text); }
+  .on { color:#f59e0b; } .off { color:var(--muted); }
+  button { flex:1; border:none; border-radius:9px; padding:9px 0; font-weight:600; cursor:pointer; font-size:12.5px; }
+  .primary { background:var(--accent); color:#fff; }
+  .ghost { background:var(--card); color:var(--muted); border:1px solid var(--border); }
+  .ghost:hover { color:var(--text); }
+  textarea { width:100%; height:110px; background:var(--card); color:var(--text);
+    border:1px solid var(--border); border-radius:9px; padding:8px; font:12px/1.5 ui-monospace,monospace; resize:vertical; }
+  .lbl { font-size:11px; color:var(--muted); margin:8px 0 5px; }
+  .domains div { font:12px/1.5 ui-monospace,monospace; color:var(--muted); }
+</style>
+</head>
+<body>
+  <h3>FocusForge Blocker</h3>
+  <div class="status" id="status">…</div>
+  <div class="row">
+    <button class="primary" id="b-25">Block 25 min</button>
+    <button class="ghost" id="b-off">Unblock now</button>
+  </div>
+  <div class="lbl">Blocked right now</div>
+  <div class="domains" id="domains"></div>
+<script>
+  function send(m) { return new Promise(r => chrome.runtime.sendMessage(m, r)); }
+  async function refresh() {
+    const st = await send({ type: 'STATUS' });
+    const until = st.blocking ? new Date(st.endsAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : null;
+    document.getElementById('status').innerHTML = st.blocking
+      ? '<b class="on">🛡 Blocking</b> until ' + until + ' — ' + (st.domains || []).length + ' sites'
+      : '<b class="off">Not blocking</b>';
+    document.getElementById('domains').innerHTML =
+      (st.blocking ? (st.domains || []) : []).map(d => '<div>' + d + '</div>').join('') || '<div style="opacity:.5">—</div>';
+  }
+  document.getElementById('b-25').onclick = async () => {
+    const st = await send({ type: 'STATUS' });
+    await send({ type: 'BLOCK_START', endsAt: Date.now() + 25 * 60000, domains: st.domains });
+    refresh();
+  };
+  document.getElementById('b-off').onclick = async () => { await send({ type: 'BLOCK_END' }); refresh(); };
+  refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>FocusForge</title>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="icon" href="icon-192.png"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
+<link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Focus<span>Forge</span></div>
+  <nav class="tabs" id="nav-tabs">
+    <button class="tab active" data-view="timer">Timer</button>
+    <button class="tab" data-view="dashboard">Dashboard</button>
+    <button class="tab" data-view="tasks">Tasks</button>
+    <button class="tab" data-view="settings">Settings</button>
+  </nav>
+  <div class="top-pills">
+    <span class="pill warm" id="pill-streak" title="Current streak">🔥 <b>0</b></span>
+    <span class="pill" id="pill-today" title="Focus time today">0m</span>
+  </div>
+</header>
+
+<main>
+  <!-- ============ TIMER ============ -->
+  <section class="view active" id="view-timer">
+    <div class="timer-layout">
+      <div class="card timer-card">
+        <div class="seed-banner" id="seed-banner" hidden>
+          <button class="primary wide" id="btn-seed-import"></button>
+        </div>
+        <div class="mode-row" id="mode-row">
+          <button class="mode active" data-mode="focus">Focus</button>
+          <button class="mode" data-mode="short">Short</button>
+          <button class="mode" data-mode="long">Long</button>
+          <button class="mode" data-mode="stopwatch">Stopwatch</button>
+        </div>
+        <div class="selects-row">
+          <select id="tag-select" title="Tag"></select>
+          <select id="task-select" title="Task"></select>
+        </div>
+        <div class="time-display" id="time-display">25:00</div>
+        <div class="quick-row" id="quick-row">
+          <button data-add="1">+1</button>
+          <button data-add="5">+5</button>
+          <button data-add="10">+10</button>
+        </div>
+        <div class="controls-row">
+          <button id="btn-skip" class="ghost">Skip</button>
+          <button id="btn-start" class="primary big">Start</button>
+          <button id="btn-stop" class="ghost danger hidden">Stop</button>
+        </div>
+        <div class="shield-pill" id="shield-pill" hidden>🛡 Blocking · <span id="shield-remaining"></span></div>
+        <div class="cycle-hint" id="cycle-hint"></div>
+      </div>
+      <div class="card ambient-card">
+        <h3>Ambient noise</h3>
+        <div class="noise-row"><span>White</span><input type="range" min="0" max="1" step="0.01" value="0" data-noise="white"/></div>
+        <div class="noise-row"><span>Pink</span><input type="range" min="0" max="1" step="0.01" value="0" data-noise="pink"/></div>
+        <div class="noise-row"><span>Brown</span><input type="range" min="0" max="1" step="0.01" value="0" data-noise="brown"/></div>
+        <h3>Music</h3>
+        <div class="yt-row">
+          <input id="yt-url" type="text" placeholder="Paste a YouTube video or playlist link"/>
+          <button id="yt-load" class="ghost">Load</button>
+        </div>
+        <div id="yt-frame"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="view" id="view-dashboard">
+    <div id="dashboard-root"></div>
+  </section>
+
+  <!-- ============ TASKS ============ -->
+  <section class="view" id="view-tasks">
+    <div class="card tasks-card">
+      <div class="task-add">
+        <input id="task-title" type="text" placeholder="New task…"/>
+        <select id="task-tag"></select>
+        <input id="task-est" type="number" min="1" value="1" title="Estimated pomodoros"/>
+        <button id="task-add-btn" class="primary">Add</button>
+      </div>
+      <div id="task-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="view" id="view-settings">
+    <div class="settings-grid">
+      <div class="card">
+        <h3>Timer</h3>
+        <label>Focus <input id="set-focus" type="number" min="1" max="180"/> min</label>
+        <label>Short break <input id="set-short" type="number" min="1" max="60"/> min</label>
+        <label>Long break <input id="set-long" type="number" min="1" max="90"/> min</label>
+        <label>Long break every <input id="set-langevery" type="number" min="2" max="12"/> focus sessions</label>
+        <label class="check"><input id="set-autobreak" type="checkbox"/> Auto-start breaks</label>
+        <label class="check"><input id="set-autofocus" type="checkbox"/> Auto-start next focus</label>
+      </div>
+      <div class="card">
+        <h3>Days & streaks</h3>
+        <label>Day rolls over at <input id="set-rollover" type="number" min="0" max="23"/>:00</label>
+        <p class="muted">Late-night sessions before this hour count toward the previous day.</p>
+        <label>A day counts with ≥ <input id="set-streakmin" type="number" min="1" max="720"/> min of focus</label>
+      </div>
+      <div class="card">
+        <h3>Alerts</h3>
+        <label class="check"><input id="set-notify" type="checkbox"/> Desktop notifications when a session ends</label>
+      </div>
+      <div class="card">
+        <h3>Website blocking</h3>
+        <label class="check"><input id="set-blocking" type="checkbox"/> Block sites during focus sessions (auto-arm / auto-release)</label>
+        <div class="ext-line">Extension: <span id="ext-status">checking…</span></div>
+        <p class="muted" id="ext-how" hidden>Extension not detected. Install once: open <b>chrome://extensions</b> → enable <b>Developer mode</b> → <b>Load unpacked</b> → pick <b>focusforge/blocker-ext</b> → then on its details page enable <b>"Allow access to file URLs"</b>. Reload this page after.</p>
+        <textarea id="block-domains" rows="5" spellcheck="false" placeholder="youtube.com&#10;instagram.com&#10;reddit.com"></textarea>
+        <p class="muted">One domain per line — subdomains included. Blocks only while a focus session runs; breaks and pauses unblock automatically.</p>
+      </div>
+      <div class="card" id="sync-card" hidden>
+        <h3>Cross-device sync</h3>
+        <div class="ext-line">Status: <span id="sync-status">not configured</span></div>
+        <div class="sync-line"><span>Your Sync Code:</span> <b id="sync-code" class="mono">—</b></div>
+        <div class="btn-col" style="margin-top:8px">
+          <button id="sync-new" class="ghost">Create / rotate sync code</button>
+          <button id="sync-copy" class="ghost">Copy sync code</button>
+          <button id="sync-now" class="ghost">Sync now</button>
+        </div>
+        <p class="muted" style="margin-top:10px">On your other device, open the link below or paste this code:</p>
+        <input id="sync-link" type="text" readonly style="width:100%;font-size:11px"/>
+        <div class="row" style="display:flex;gap:8px;margin-top:8px">
+          <input id="sync-join-input" type="text" placeholder="Paste code from other device" style="flex:1;min-width:0"/>
+          <button id="sync-join" class="ghost">Link</button>
+        </div>
+      </div>
+      <div class="card data-card">
+        <h3>Data — local, yours, exportable</h3>
+        <p class="muted" id="data-info"></p>
+        <div class="btn-col">
+          <button id="btn-seed-settings" class="ghost">Import StudyFoc history</button>
+          <button id="btn-export-json" class="ghost">Export data / sync file (JSON)</button>
+          <button id="btn-import-json" class="ghost">Replace from backup (JSON)</button>
+          <button id="btn-merge-json" class="ghost">Merge from another device (JSON)</button>
+          <input type="file" id="file-json" accept=".json,application/json" hidden/>
+          <input type="file" id="file-merge" accept=".json,application/json" hidden/>
+          <button id="btn-export-csv" class="ghost">Export sessions (CSV)</button>
+          <button id="btn-clear" class="ghost danger">Clear all data</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="tooltip" id="tooltip"></div>
+<div class="toast" id="toast"></div>
+
+<script src="seed-data.js"></script>
+<script src="supabase-config.js"></script>
+<script src="sync.js"></script>
+<script src="dashboard.js"></script>
+<script src="app.js"></script>
+<script src="supabase-sync.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* file:// has no SW — app still works */ });
+  });
+}
+</script>
+</body>
+</html>

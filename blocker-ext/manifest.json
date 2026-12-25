@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "FocusForge Blocker",
+  "version": "1.0.0",
+  "description": "Blocks distracting websites while a FocusForge focus session runs, then unblocks automatically.",
+  "permissions": ["declarativeNetRequest", "storage", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["file:///*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "FocusForge Blocker"
+  },
+  "web_accessible_resources": [
+    { "resources": ["blocked.html"], "matches": ["<all_urls>"] }
+  ]
+}
