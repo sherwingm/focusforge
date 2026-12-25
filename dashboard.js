@@ -159,9 +159,8 @@ function renderDashboard(store){
         '<div class="xpbar"><i style="width:' + Math.min(100, Math.round(s.xp / s.nextXp * 100)) + '%"></i></div>') +
     '</div>';
 
-  /* heatmap full-width (whole year, no sideways scroll), then donut + bars, then hours */
-  html += '<div class="block" style="margin-bottom:12px">' +
-    '<div class="block-head"><h3>Focus heatmap</h3><span class="sub">full year · click a day</span></div>' +
+  /* heatmap full-width block (whole year, no sideways scroll), then donut + bars, then hours */
+  html += '<div class="block heat-block" style="margin-bottom:12px">' +
     heatmapHtml(store, s) + '</div>';
 
   html += '<div class="dash-grid">';
@@ -199,8 +198,11 @@ function hmMinYear(s){
   Object.keys(s.days).forEach(function(k){ var y = parseInt(k.slice(0, 4), 10); if (y && (!min || y < min)) min = y; });
   return min || new Date().getFullYear();
 }
+function hmDayLabel(key){
+  var p = key.split('-');
+  return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(p[1], 10) - 1] + ' ' + parseInt(p[2], 10);
+}
 function heatmapHtml(store, s){
-  var rh = store.settings.rolloverHour;
   var today = new Date(); today.setHours(0, 0, 0, 0);
   var curYear = today.getFullYear();
   var minYear = hmMinYear(s);
@@ -216,7 +218,8 @@ function heatmapHtml(store, s){
   var weeks = Math.ceil((((dec31 - start) / 86400000) + 1) / 7);
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-  var cells = [], totalSec = 0, activeDays = 0, bestSec = 0, bestKey = '';
+  // pass 1: collect the year's days + totals; levels scale to the year's own best day
+  var days = [], totalSec = 0, activeDays = 0, bestSec = 0, bestKey = '';
   for (var w = 0; w < weeks; w++) {
     for (var dow = 0; dow < 7; dow++) {
       var dd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + dow);
@@ -224,19 +227,32 @@ function heatmapHtml(store, s){
       var key = dd.getFullYear() + '-' + pad2(dd.getMonth() + 1) + '-' + pad2(dd.getDate());
       var info = s.days[key];
       var future = dd > today;
-      var min = info ? info.sec / 60 : 0;
-      if (!future && info) {
-        totalSec += info.sec;
-        if (info.sec > 0) activeDays++;
-        if (info.sec > bestSec) { bestSec = info.sec; bestKey = key; }
+      var sec = (!future && info) ? info.sec : 0;
+      if (sec > 0) {
+        activeDays++; totalSec += sec;
+        if (sec > bestSec) { bestSec = sec; bestKey = key; }
       }
-      var cls = min <= 0 ? '' : (min < 30 ? ' hm-c1' : (min < 60 ? ' hm-c2' : (min < 120 ? ' hm-c3' : (min < 180 ? ' hm-c4' : ' hm-c5'))));
-      if (key === s.todayKey) cls += ' hm-today';
-      if (future) cls += ' hm-future';
-      var tip = dd.toDateString().slice(4) + (future ? ' — upcoming' : (info ? ' — ' + hm(info.sec) + ' · ' + info.n + ' session' + (info.n > 1 ? 's' : '') : ' — no focus'));
-      cells.push('<button type="button" class="hm-cell' + cls + '" style="grid-column:' + (w + 2) + ';grid-row:' + (dow + 2) + '" data-tip="' + escapeHtml(tip) + '" data-day="' + key + '" data-date="' + escapeHtml(dd.toDateString().slice(4)) + '" aria-label="' + escapeHtml(tip) + '"></button>');
+      days.push({ dd: dd, key: key, info: info, future: future, sec: sec, w: w, dow: dow });
     }
   }
+  var cuts = bestSec > 0 ? [bestSec * 0.10, bestSec * 0.25, bestSec * 0.45, bestSec * 0.70] : [0, 0, 0, 0];
+  function levelOf(sec){
+    if (!(sec > 0)) return 0;
+    if (sec < cuts[0]) return 1;
+    if (sec < cuts[1]) return 2;
+    if (sec < cuts[2]) return 3;
+    if (sec < cuts[3]) return 4;
+    return 5;
+  }
+  var cells = [];
+  days.forEach(function(d){
+    var lv = levelOf(d.sec);
+    var cls = 'hm-cell' + (lv ? ' hm-c' + lv : '');
+    if (d.key === s.todayKey) cls += ' hm-today';
+    if (d.future) cls += ' hm-future';
+    var tip = d.dd.toDateString().slice(4) + (d.future ? ' — upcoming' : (d.info ? ' — ' + hm(d.info.sec) + ' · ' + d.info.n + ' session' + (d.info.n > 1 ? 's' : '') : ' — no focus'));
+    cells.push('<button type="button" class="' + cls + '" style="grid-column:' + (d.w + 2) + ';grid-row:' + (d.dow + 2) + '" data-tip="' + escapeHtml(tip) + '" data-day="' + d.key + '" data-date="' + escapeHtml(d.dd.toDateString().slice(4)) + '" aria-label="' + escapeHtml(tip) + '"></button>');
+  });
 
   var monthLabels = '';
   for (var m = 0; m < 12; m++) {
@@ -250,27 +266,33 @@ function heatmapHtml(store, s){
   });
 
   var board = '<div class="hm-board" style="grid-template-columns:28px repeat(' + weeks + ',minmax(0,1fr))">' + monthLabels + dayLabels + cells.join('') + '</div>';
-  var bestTxt = bestKey ? (' · best day ' + bestKey.slice(5) + ' — ' + hm(bestSec)) : '';
+  var bestTxt = bestKey ? (' · best day ' + hmDayLabel(bestKey) + ' — ' + hm(bestSec)) : '';
   hmSummaryPlain = year + ' · ' + hm(totalSec) + ' total · ' + activeDays + ' active day' + (activeDays === 1 ? '' : 's') + bestTxt;
   var summary = '<b>' + year + '</b> · ' + hm(totalSec) + ' total · ' + activeDays + ' active day' + (activeDays === 1 ? '' : 's') + bestTxt;
-  var nav = '<div class="hm-nav">' +
-    '<button type="button" class="minibtn" data-hm="-1"' + (year <= minYear ? ' disabled' : '') + ' title="Previous year">‹</button>' +
-    '<b>' + year + '</b>' +
-    '<button type="button" class="minibtn" data-hm="1"' + (year >= curYear ? ' disabled' : '') + ' title="Next year">›</button>' +
-    '<span class="sub">' + (year === curYear ? 'Jan 1 – today' : 'Jan 1 – Dec 31') + '</span></div>';
+  var lvCuts = bestSec > 0 ? cuts : [1800, 3600, 7200, 10800];
+  var lvTips = [
+    'Under ' + hm(lvCuts[0]),
+    hm(lvCuts[0]) + '–' + hm(lvCuts[1]),
+    hm(lvCuts[1]) + '–' + hm(lvCuts[2]),
+    hm(lvCuts[2]) + '–' + hm(lvCuts[3]),
+    hm(lvCuts[3]) + ' or more'
+  ];
   var legend = '<div class="hm-legend"><span>less</span>' +
     '<span class="hm-cell" data-tip="No focus"></span>' +
-    '<span class="hm-cell hm-c1" data-tip="Under 30 min"></span>' +
-    '<span class="hm-cell hm-c2" data-tip="30–59 min"></span>' +
-    '<span class="hm-cell hm-c3" data-tip="1–2 hours"></span>' +
-    '<span class="hm-cell hm-c4" data-tip="2–3 hours"></span>' +
-    '<span class="hm-cell hm-c5" data-tip="3+ hours"></span>' +
+    lvTips.map(function(t, i){ return '<span class="hm-cell hm-c' + (i + 1) + '" data-tip="' + escapeHtml(t) + '"></span>'; }).join('') +
     '<span>more</span>' +
-    '<span class="hm-todaymark"><i></i>today</span>' +
-    '<span style="margin-left:auto">' + hm(totalSec) + ' in ' + year + '</span></div>';
+    '<span class="hm-todaymark"><i></i>today</span></div>';
+  var nav = '<div class="hm-nav">' +
+    '<button type="button" class="minibtn hm-arrow" data-hm="-1"' + (year <= minYear ? ' disabled' : '') + ' title="Previous year" aria-label="Previous year">‹</button>' +
+    '<b class="hm-year">' + year + '</b>' +
+    '<button type="button" class="minibtn hm-arrow" data-hm="1"' + (year >= curYear ? ' disabled' : '') + ' title="Next year" aria-label="Next year">›</button>' +
+    '<span class="sub">' + (year === curYear ? 'Jan 1 – today' : 'Jan 1 – Dec 31') + '</span>' +
+    legend + '</nav>';
 
-  return '<div class="hm-wrap">' + nav + board +
-    '<div class="hm-detail" id="hm-detail">' + summary + '</div>' + legend + '</div>';
+  return '<div class="hm-wrap">' +
+    '<div class="block-head hm-head"><h3>Focus heatmap</h3><span class="sub">full year · hover or click a day</span></div>' +
+    nav + board +
+    '<div class="hm-detail" id="hm-detail">' + summary + '</div></div>';
 }
 function bindHeatmap(store){
   document.querySelectorAll('[data-hm]').forEach(function(b){
@@ -282,20 +304,30 @@ function bindHeatmap(store){
   });
   var board = document.querySelector('.hm-board');
   if (!board) return;
+  function showCell(cell){
+    var detail = document.getElementById('hm-detail');
+    if (!detail) return;
+    if (!cell) cell = board.querySelector('.hm-cell.selected');
+    if (!cell) { detail.textContent = hmSummaryPlain; return; }
+    var rest = (cell.getAttribute('data-tip') || '').split(' — ')[1] || '';
+    detail.innerHTML = '<b>' + escapeHtml(cell.getAttribute('data-date') || '') + '</b> · ' + escapeHtml(rest);
+  }
+  board.addEventListener('mouseover', function(e){
+    var cell = e.target.closest ? e.target.closest('.hm-cell[data-day]') : null;
+    if (cell) showCell(cell);
+  });
+  board.addEventListener('mouseleave', function(){ showCell(null); });
   board.addEventListener('click', function(e){
     var cell = e.target.closest ? e.target.closest('.hm-cell[data-day]') : null;
     if (!cell) return;
-    var detail = document.getElementById('hm-detail');
-    if (!detail) return;
     if (cell.classList.contains('selected')) {
       cell.classList.remove('selected');
-      detail.textContent = hmSummaryPlain;
+      showCell(null);
       return;
     }
     board.querySelectorAll('.hm-cell.selected').forEach(function(c){ c.classList.remove('selected'); });
     cell.classList.add('selected');
-    var rest = (cell.getAttribute('data-tip') || '').split(' — ')[1] || '';
-    detail.innerHTML = '<b>' + escapeHtml(cell.getAttribute('data-date') || '') + '</b> · ' + escapeHtml(rest);
+    showCell(cell);
   });
 }
 function donutHtml(s){

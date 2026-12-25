@@ -193,27 +193,37 @@ button.ghost.on{color:var(--emerald);border-color:var(--emerald);background:var(
 .empty{padding:40px 20px;text-align:center;color:var(--faint)}
 .empty b{color:var(--text)}
 
-/* Heatmap — full calendar year, fluid cells, never scrolls */
-.hm-wrap{padding-bottom:2px}
-.hm-nav{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.hm-nav b{font-family:var(--mono);font-size:14px;min-width:48px;text-align:center}
-.hm-nav .sub{font-size:11px;color:var(--text-muted)}
-.hm-board{display:grid;gap:2px;align-items:center}
-.hm-board .hm-m{font-size:9px;color:var(--text-muted);line-height:1;white-space:nowrap}
-.hm-board .hm-dlab{font-size:9px;color:var(--text-muted);text-align:right;padding-right:3px;line-height:1}
-.hm-cell{aspect-ratio:1;width:100%;min-width:0;border-radius:22%;background:#141822;padding:0;border:none;cursor:pointer;transition:transform .08s ease,box-shadow .08s ease}
-.hm-cell:hover,.hm-cell:focus-visible{transform:scale(1.3);box-shadow:0 0 0 1.5px var(--emerald);position:relative;z-index:2;outline:none}
-.hm-cell.selected{box-shadow:0 0 0 1.5px var(--text)}
-.hm-cell.hm-today{box-shadow:0 0 0 1.5px var(--emerald)}
-.hm-cell.hm-future{background:transparent;box-shadow:inset 0 0 0 1px var(--border);cursor:default}
-.hm-c1{background:#12402f}.hm-c2{background:#196b4c}.hm-c3{background:#22966a}.hm-c4{background:#2dbb83}.hm-c5{background:#3ecf8e}
+/* Heatmap — full calendar year, refined emerald ramp, never scrolls */
+.hm-wrap{max-width:980px;margin:0 auto}
+.hm-head{margin-bottom:12px}
+.hm-nav{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.hm-nav .hm-arrow{width:26px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.hm-nav .hm-arrow:disabled{opacity:.32;cursor:not-allowed}
+.hm-nav .hm-arrow:hover:not(:disabled){color:var(--emerald);border-color:var(--emerald)}
+.hm-nav .hm-year{font-family:var(--mono);font-size:15px;font-weight:600;min-width:44px;text-align:center;letter-spacing:-.01em}
+.hm-nav .sub{font-size:11.5px;color:var(--text-muted)}
+.hm-legend{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text-muted);margin-left:auto}
+.hm-legend .hm-cell{width:11px;height:11px;aspect-ratio:auto;flex:none;cursor:default}
+.hm-legend .hm-cell:hover{box-shadow:none}
+.hm-board{display:grid;align-items:center;gap:clamp(1px,.3vw,3px)}
+.hm-board .hm-m{font-size:10px;color:var(--text-muted);line-height:1;white-space:nowrap}
+.hm-board .hm-dlab{font-size:10px;color:var(--text-muted);text-align:right;padding-right:5px;line-height:1}
+.hm-cell{aspect-ratio:1;width:100%;min-width:0;border-radius:3px;background:#141820;padding:0;border:none;cursor:pointer;transition:box-shadow .12s ease,background .12s ease}
+.hm-cell:hover,.hm-cell:focus-visible{box-shadow:0 0 0 1.5px var(--canvas),0 0 0 3px var(--text);position:relative;z-index:2;outline:none}
+.hm-cell.selected{box-shadow:0 0 0 1.5px var(--canvas),0 0 0 3px var(--text)}
+.hm-cell.hm-today{box-shadow:0 0 0 1.5px var(--canvas),0 0 0 2.5px var(--emerald)}
+.hm-cell.hm-today:hover,.hm-cell.hm-today.selected{box-shadow:0 0 0 1.5px var(--canvas),0 0 0 3px var(--emerald)}
+.hm-cell.hm-future{background:rgba(148,163,184,.055);cursor:default}
+.hm-cell.hm-future:hover{box-shadow:none}
+.hm-c1{background:#123528}
+.hm-c2{background:#185540}
+.hm-c3{background:#1f7657}
+.hm-c4{background:#299a6f}
+.hm-c5{background:#3ecf8e}
 .hm-detail{margin-top:12px;font-size:12px;color:var(--text-muted);min-height:18px;font-variant-numeric:tabular-nums}
-.hm-detail b{color:var(--text)}
-.hm-legend{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text-muted);margin-top:8px}
-.hm-legend .hm-cell{width:10px;height:10px;aspect-ratio:auto;cursor:default}
-.hm-legend .hm-cell:hover{transform:none;box-shadow:none}
-.hm-todaymark{display:inline-flex;align-items:center;gap:4px;margin-left:10px}
-.hm-todaymark i{width:9px;height:9px;border-radius:3px;box-shadow:0 0 0 1.5px var(--emerald);display:inline-block}
+.hm-detail b{color:var(--text);font-weight:600}
+.hm-todaymark{display:inline-flex;align-items:center;gap:4px;margin-left:6px}
+.hm-todaymark i{width:10px;height:10px;border-radius:3px;box-shadow:0 0 0 1.5px var(--emerald);display:inline-block}
 
 /* Donut */
 .donut-row{display:flex;gap:20px;align-items:center}
