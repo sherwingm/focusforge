@@ -8,7 +8,7 @@ FocusForge has **no account, no server required, no paywall**. It is a set of pl
 |---|---|
 | `index.html`, `styles.css` | The UI (layout + colors) |
 | `app.js`, `dashboard.js` | Timer logic + charts/stats |
-| `seed-data.js` | Your 64 imported StudyFoc.us sessions (one-time seed) |
+| `seed-data.js` | Your bundled history — 65 sessions (one-time seed) |
 | `sync.js` | Merge engine — combines two data copies without duplicates or loss |
 | `supabase-config.js` | Your Supabase URL + public key |
 | `supabase-sync.js` | Auto-sync between devices (every 30s + on change) |
@@ -37,7 +37,7 @@ Server → bytes + headers → Chrome → builds the page on your PC
 
 ## 3. Files vs `localStorage`
 
-- `seed-data.js` = your StudyFoc.us export baked into a JS variable `window.FOCUSFORGE_SEED`. On first launch `app.js` copies those 64 rows into `localStorage`. After that the file is disposable.
+- `seed-data.js` = your bundled history baked into a JS variable `window.FOCUSFORGE_SEED`. On first launch `app.js` copies those 65 rows into `localStorage`. After that the file is disposable.
 - Deleting `seed-data.js` → streak stays (data is already in `localStorage`).
 - Clearing Chrome site data → streak gone (the data itself was deleted).
 - Copying the folder to another device → code travels, **data does not**; dashboard shows empty, no error.
@@ -148,7 +148,7 @@ Result: conflict-free for append-only history — no "who wins," just a union of
 ## 9. Current state & what's left
 
 **Working now:**
-- Local app + 64 imported sessions, 70h 31m, 18-day streak, full dashboard
+- Local app + 65 bundled sessions, 71h 41m, 18-day streak, full dashboard
 - Chrome blocker extension + PWA manifest/icons
 - Supabase `ff_sync` table + RLS verified live
 - `supabase-sync.js` wired in (30s poll, on focus/visibility, on every save)

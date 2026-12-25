@@ -123,14 +123,22 @@ function renderDashboard(store){
     root.innerHTML =
       '<div class="block empty" style="padding:60px 20px">' +
       '<div style="font-size:15px;color:var(--muted)">No sessions yet.</div>' +
-      '<div style="font-size:12.5px;color:var(--faint);margin-top:6px">Run a focus session, or import your history from Settings.</div>' +
-      (window.FOCUSFORGE_SEED ? '<button class="primary" style="margin-top:18px" onclick="importSeed()">Import StudyFoc history</button>' : '') +
+      '<div style="font-size:12.5px;color:var(--faint);margin-top:6px">Run a focus session, log one manually, or import your history from Settings.</div>' +
+      '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px">' +
+      '<button type="button" class="primary" data-log-session="1">＋ Log past session</button>' +
+      (window.FOCUSFORGE_SEED ? '<button type="button" class="ghost" onclick="importSeed()">Import StudyFoc history</button>' : '') +
+      '</div>' +
       '</div>';
     return;
   }
 
   var dToday = s.todaySec - s.yestSec;
   var html = '';
+
+  /* manual logging affordance */
+  html += '<div class="dash-bar">' +
+    '<span class="dash-bar-txt">Forgot to start or stop the timer? Log the time you actually studied — it counts toward your heatmap, streaks and totals.</span>' +
+    '<button type="button" class="primary sm" data-log-session="1">＋ Log past session</button></div>';
 
   /* KPI row */
   html += '<div class="kpi-grid">';

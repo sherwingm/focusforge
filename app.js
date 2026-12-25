@@ -52,7 +52,7 @@ function loadStore(){
           id: uid(), st: s.st, en: s.en, dur: s.dur || 0,
           tagId: tg ? tg.id : '', taskId: '',
           type: s.type || 'pomodoro', done: !!s.done, desc: s.desc || '',
-          source: 'studyfoc', fp: fp
+          source: s.source || 'studyfoc', fp: fp
         });
       });
       localStorage.setItem(LS_KEY, JSON.stringify(fresh));
@@ -517,7 +517,7 @@ function importSeed(){
       id: uid(), st: s.st, en: s.en, dur: s.dur || 0,
       tagId: tg ? tg.id : '', taskId: '',
       type: s.type || 'pomodoro', done: !!s.done, desc: s.desc || '',
-      source: 'studyfoc', fp: fp
+      source: s.source || 'studyfoc', fp: fp
     });
     added++;
   });
@@ -525,6 +525,106 @@ function importSeed(){
   renderAll();
   toast('Imported ' + added + ' sessions' + (skipped ? ' (' + skipped + ' duplicates skipped)' : ''));
 }
+
+/* ================= log a past session (manual entry) ================= */
+function openLogModal(){
+  var modal = document.getElementById('log-modal');
+  if (!modal) return;
+  var now = new Date();
+  var start = new Date(now.getTime() - 60 * 60000);
+  start.setSeconds(0, 0);
+  start.setMinutes(Math.floor(start.getMinutes() / 5) * 5);
+  document.getElementById('log-date').value = start.getFullYear() + '-' + pad2(start.getMonth() + 1) + '-' + pad2(start.getDate());
+  document.getElementById('log-start').value = pad2(start.getHours()) + ':' + pad2(start.getMinutes());
+  document.getElementById('log-dur').value = 60;
+  document.getElementById('log-note').value = '';
+  var tagSel = document.getElementById('log-tag');
+  var currentTag = document.getElementById('tag-select').value;
+  tagSel.innerHTML = '<option value="">No tag</option>' + store.tags.map(function(t){
+    return '<option value="' + t.id + '">' + escapeHtml(t.name) + '</option>';
+  }).join('');
+  if (store.tags.some(function(t){ return t.id === currentTag; })) tagSel.value = currentTag;
+  updateLogPreview();
+  document.getElementById('log-backdrop').hidden = false;
+  modal.hidden = false;
+  var durEl = document.getElementById('log-dur');
+  durEl.focus(); durEl.select();
+}
+function closeLogModal(){
+  var modal = document.getElementById('log-modal');
+  if (!modal) return;
+  modal.hidden = true;
+  document.getElementById('log-backdrop').hidden = true;
+}
+function logStartDate(){
+  var d = document.getElementById('log-date').value;
+  var t = document.getElementById('log-start').value;
+  var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
+  var tm = /^(\d{2}):(\d{2})/.exec(t || '');
+  if (!dm || !tm) return null;
+  return new Date(parseInt(dm[1], 10), parseInt(dm[2], 10) - 1, parseInt(dm[3], 10), parseInt(tm[1], 10), parseInt(tm[2], 10), 0, 0);
+}
+function logDurationMin(){
+  var v = parseFloat(document.getElementById('log-dur').value);
+  if (!isFinite(v) || v <= 0) return null;
+  return Math.round(v);
+}
+function updateLogPreview(){
+  var prev = document.getElementById('log-preview');
+  if (!prev) return;
+  var st = logStartDate(), mins = logDurationMin();
+  document.querySelectorAll('#log-quick .minibtn').forEach(function(b){
+    b.classList.toggle('active', parseInt(b.dataset.min, 10) === mins);
+  });
+  if (!st || !mins) { prev.textContent = 'Pick a date, start time and duration'; prev.classList.add('bad'); return; }
+  if (mins > 1440) { prev.textContent = 'Max 24 hours per session'; prev.classList.add('bad'); return; }
+  var en = new Date(st.getTime() + mins * 60000);
+  var span = pad2(st.getHours()) + ':' + pad2(st.getMinutes()) + ' → ' + pad2(en.getHours()) + ':' + pad2(en.getMinutes());
+  if (st.getTime() > Date.now()) { prev.textContent = span + ' · start is in the future'; prev.classList.add('bad'); return; }
+  prev.textContent = st.toDateString().slice(4) + ' · ' + span + ' · ' + hm(mins * 60);
+  prev.classList.remove('bad');
+}
+function saveManualSession(){
+  var st = logStartDate(), mins = logDurationMin();
+  if (!st || !mins) { toast('Pick a date, start time and duration'); return; }
+  if (mins > 1440) { toast('Max 24 hours per session'); return; }
+  if (st.getTime() > Date.now()) { toast('Start time is in the future'); return; }
+  var dur = mins * 60;
+  var stMs = st.getTime(), enMs = stMs + dur * 1000;
+  var tagId = document.getElementById('log-tag').value || '';
+  var tag = store.tags.find(function(t){ return t.id === tagId; });
+  var note = document.getElementById('log-note').value.trim();
+  store.sessions.push({
+    id: uid(), st: stMs, en: enMs, dur: dur,
+    tagId: tag ? tag.id : '', taskId: '',
+    type: 'manual', done: true, desc: note,
+    source: 'manual', updated: Date.now(),
+    fp: hash(stMs + '|' + enMs + '|' + dur + '|' + (tag ? tag.name : ''))
+  });
+  save(); renderAll(); closeLogModal();
+  toast('Added ' + hm(dur) + ' on ' + st.toDateString().slice(4));
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('[data-log-session]') : null;
+  if (b) openLogModal();
+});
+['log-close', 'log-cancel'].forEach(function(id){
+  document.getElementById(id).addEventListener('click', closeLogModal);
+});
+document.getElementById('log-backdrop').addEventListener('click', closeLogModal);
+document.getElementById('log-save').addEventListener('click', saveManualSession);
+document.getElementById('log-quick').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-min]'); if (!b) return;
+  document.getElementById('log-dur').value = b.dataset.min;
+  updateLogPreview();
+});
+['log-date', 'log-start', 'log-dur'].forEach(function(id){
+  document.getElementById(id).addEventListener('input', updateLogPreview);
+  document.getElementById(id).addEventListener('change', updateLogPreview);
+});
+document.getElementById('log-modal').addEventListener('keydown', function(e){
+  if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') { e.preventDefault(); saveManualSession(); }
+});
 
 /* ================= export / import ================= */
 function download(name, text, mime){
@@ -770,7 +870,7 @@ document.getElementById('task-list').addEventListener('click', function(e){
 });
 document.getElementById('tag-drawer-close').addEventListener('click', closeTagManager);
 document.getElementById('tag-drawer-backdrop').addEventListener('click', closeTagManager);
-document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeTagManager(); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { closeTagManager(); closeLogModal(); } });
 document.getElementById('tag-add-btn').addEventListener('click', addTag);
 document.getElementById('tag-new-name').addEventListener('keydown', function(e){ if (e.key === 'Enter') addTag(); });
 document.getElementById('tag-list').addEventListener('change', function(e){
