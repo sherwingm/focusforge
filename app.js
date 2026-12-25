@@ -90,6 +90,8 @@ function setMode(m){
   R.plannedSec = modeSeconds(m);
   document.querySelectorAll('#mode-row .mode').forEach(function(b){ b.classList.toggle('active', b.dataset.mode === m); });
   document.getElementById('quick-row').querySelectorAll('button').forEach(function(b){ b.disabled = (m === 'stopwatch'); });
+  var ring = document.getElementById('ring-progress');
+  if (ring) ring.setAttribute('class', 'ring-progress ' + modeColor());
   updateTimeDisplay();
 }
 function fmt(sec){
@@ -97,6 +99,73 @@ function fmt(sec){
   var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   if (h) return h + ':' + pad2(m) + ':' + pad2(s);
   return pad2(m) + ':' + pad2(s);
+}
+
+/* ================= animated ring progress ================= */
+var ringEl = document.getElementById('ring-progress');
+var RING_DASH = 728; // 2 * PI * 116
+function updateRing(){
+  if (!ringEl) return;
+  var pct;
+  if (R.status === 'idle') pct = R.mode === 'stopwatch' ? 0 : 100;
+  else if (R.mode === 'stopwatch') pct = 0; // stopwatch shows elapsed, no target
+  else pct = Math.max(0, Math.min(100, ((R.plannedSec - Math.max(0, remaining())) / R.plannedSec) * 100 || 0));
+  var offset = RING_DASH * (1 - pct / 100);
+  ringEl.style.strokeDashoffset = offset;
+}
+
+/* ================= confetti ================= */
+var Confetti = { ctx: null, particles: [], running: false };
+function confettiInit(){
+  var c = document.getElementById('confetti');
+  if (!c || Confetti.ctx) return;
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  Confetti.ctx = c.getContext('2d');
+  window.addEventListener('resize', function(){
+    if (Confetti.ctx) { Confetti.ctx.canvas.width = window.innerWidth; Confetti.ctx.canvas.height = window.innerHeight; }
+  });
+}
+function confettiBurst(){
+  confettiInit();
+  if (!Confetti.ctx) return;
+  var colors = ['#f59e0b','#fbbf24','#8b5cf6','#c084fc','#ffffff','#1ed760'];
+  Confetti.particles = [];
+  for (var i = 0; i < 90; i++) {
+    Confetti.particles.push({
+      x: window.innerWidth / 2 + (Math.random() - 0.5) * 120,
+      y: window.innerHeight / 2 + (Math.random() - 0.5) * 60,
+      vx: (Math.random() - 0.5) * 14,
+      vy: (Math.random() - 0.5) * 14 - 6,
+      life: 1.0,
+      decay: 0.015 + Math.random() * 0.02,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      size: 4 + Math.random() * 6,
+      rot: Math.random() * 360,
+      rotSpeed: (Math.random() - 0.5) * 12
+    });
+  }
+  if (!Confetti.running) {
+    Confetti.running = true;
+    confettiTick();
+  }
+}
+function confettiTick(){
+  if (!Confetti.ctx || Confetti.particles.length === 0) { Confetti.running = false; return; }
+  var ctx = Confetti.ctx;
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  var alive = 0;
+  Confetti.particles.forEach(function(p){
+    p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life -= p.decay; p.rot += p.rotSpeed;
+    if (p.life > 0) { alive++; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot * Math.PI / 180); ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size); ctx.restore(); }
+  });
+  Confetti.particles = Confetti.particles.filter(function(p){ return p.life > 0; });
+  if (alive > 0) requestAnimationFrame(confettiTick);
+  else { Confetti.running = false; ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); }
+}
+
+/* mode color */
+function modeColor(){
+  return R.mode === 'long' ? 'violet' : 'amber';
 }
 function focusedSoFar(){
   var now = Date.now();
@@ -116,6 +185,12 @@ function updateTimeDisplay(){
   el.classList.toggle('paused', R.status === 'paused');
   var phase = R.mode === 'short' ? 'Short break' : R.mode === 'long' ? 'Long break' : R.mode === 'focus' ? 'Focus' : 'Stopwatch';
   document.title = (R.status === 'running' || R.status === 'paused' ? txt + ' · ' : '') + phase + ' — FocusForge';
+  updateRing();
+  var mi = document.getElementById('mode-indicator');
+  if (mi) {
+    mi.textContent = phase;
+    mi.className = 'mode-indicator ' + (R.status !== 'idle' ? 'active' : '') + ' ' + modeColor();
+  }
   syncPip();
 }
 
@@ -203,6 +278,8 @@ function naturalEnd(){
   }
   save();
   renderAll();
+  updateRing();
+  if (wasMode === 'focus' && focused > 0) confettiBurst();
 }
 function updateCycleHint(){
   var el = document.getElementById('cycle-hint');
@@ -856,6 +933,7 @@ document.addEventListener('visibilitychange', function(){
 });
 
 /* init — Stopwatch is the default mode every time the app opens */
+confettiInit();
 setMode('stopwatch');
 renderAll();
 syncControls();
