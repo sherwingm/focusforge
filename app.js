@@ -128,7 +128,7 @@ function confettiInit(){
 function confettiBurst(){
   confettiInit();
   if (!Confetti.ctx) return;
-  var colors = ['#f59e0b','#fbbf24','#8b5cf6','#c084fc','#ffffff','#1ed760'];
+  var colors = ['#00f2ff','#38f6ff','#bc13fe','#d946ef','#ffd700','#ffffff'];
   Confetti.particles = [];
   for (var i = 0; i < 90; i++) {
     Confetti.particles.push({
@@ -165,7 +165,7 @@ function confettiTick(){
 
 /* mode color */
 function modeColor(){
-  return R.mode === 'long' ? 'violet' : 'amber';
+  return R.mode === 'long' ? 'calm' : 'cyan';
 }
 function focusedSoFar(){
   var now = Date.now();
@@ -194,6 +194,43 @@ function updateTimeDisplay(){
   syncPip();
 }
 
+/* pulse the start button while running */
+var pulseFrame = null;
+function startPulse(){
+  if (pulseFrame) return;
+  var btn = document.getElementById('btn-start');
+  if (!btn) return;
+  var dir = 1, a = 1;
+  function tick(){
+    a += dir * 0.015;
+    if (a >= 1.12) { dir = -1; a = 1.12; }
+    if (a <= 1.0)  { dir = 1;  a = 1.0; }
+    var base = R.mode === 'long' ? 'rgba(188,19,254,' : 'rgba(0,242,255,';
+    var alpha = Math.max(0, 0.5 - (a - 1));
+    btn.style.boxShadow = '0 0 ' + (20 + (a-1)*60) + 'px ' + base + alpha + ')';
+    pulseFrame = requestAnimationFrame(tick);
+  }
+  pulseFrame = requestAnimationFrame(tick);
+}
+function stopPulse(){
+  if (!pulseFrame) return;
+  cancelAnimationFrame(pulseFrame); pulseFrame = null;
+  var btn = document.getElementById('btn-start');
+  if (btn) btn.style.boxShadow = '';
+}
+
+/* number counting animation for KPI values */
+function countEl(el, from, to, durMs){
+  var start = performance.now();
+  function frame(now){
+    var t = Math.min(1, (now - start) / durMs);
+    var v = from + (to - from) * t;
+    el.textContent = Math.round(v);
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 var tickTimer = setInterval(function(){
   if (R.status === 'running' && R.mode !== 'stopwatch' && remaining() <= 0) naturalEnd();
   updateTimeDisplay();
@@ -209,11 +246,13 @@ function startTimer(){
   if (R.mode !== 'stopwatch') R.endsAt = Date.now() + R.plannedSec * 1000;
   syncControls();
   blockNow();
+  startPulse();
 }
 function pauseTimer(){
   if (R.status !== 'running') return;
   R.pausedAt = Date.now(); R.status = 'paused'; syncControls();
   unblockNow();
+  stopPulse();
 }
 function resumeTimer(){
   if (R.status !== 'paused') return;
@@ -221,6 +260,7 @@ function resumeTimer(){
   if (R.mode !== 'stopwatch') R.endsAt = R.startMs + R.plannedSec * 1000 + R.pausedMs;
   R.status = 'running'; syncControls();
   blockNow();
+  startPulse();
 }
 function stopTimer(record){
   if (R.status === 'idle') return;
@@ -231,6 +271,7 @@ function stopTimer(record){
   R.plannedSec = modeSeconds(wasMode);
   syncControls();
   unblockNow();
+  stopPulse();
 }
 function skip(){
   if (R.status === 'idle') { advancePhase(false); return; }
@@ -896,14 +937,17 @@ function openPip(fromAuto){
   if (Pip.win && !Pip.win.closed) { try { Pip.win.focus(); } catch (e) {} return Promise.resolve(true); }
   return window.documentPictureInPicture.requestWindow({ width: 280, height: 190 }).then(function(win){
     Pip.win = win;
-    var css = 'body{margin:0;background:#0b0e14;color:#e6eaf2;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;display:flex}' +
+    var css = 'body{margin:0;background:#050507;color:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;display:flex}' +
       '.pip{margin:auto;text-align:center}' +
-      '.pip-mode{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8b94a7}' +
-      '.pip-time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:46px;font-weight:700;margin:4px 0 12px}' +
+      '.pip-mode{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#94a3b8}' +
+      '.pip-time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:46px;font-weight:800;margin:4px 0 12px}' +
       '.pip-row{display:flex;gap:8px;justify-content:center}' +
-      '.pip button{font:inherit;font-size:13px;padding:7px 16px;border-radius:9px;border:1px solid #2d3548;background:#161b26;color:#8b94a7;cursor:pointer}' +
-      '.pip button:hover{color:#e6eaf2}' +
-      '#pip-toggle{background:#4a83ff;border-color:#4a83ff;color:#fff;font-weight:600}';
+      '.pip button{font:inherit;font-size:13px;padding:8px 18px;border-radius:10px;border:1px solid #334155;background:#0a0a0f;color:#94a3b8;cursor:pointer}' +
+      '.pip button:hover{color:#ffffff;border-color:#00f2ff;background:#0f172a}' +
+      '#pip-toggle{background:#00f2ff;border-color:#00f2ff;color:#000;font-weight:900}' +
+      '#pip-toggle:hover{filter:brightness(1.15)}' +
+      '#pip-stop{background:#1a1018;border-color:#4a1d1d;color:#fb7185}' +
+      '#pip-stop:hover{border-color:#f472b6;color:#fff}';
     win.document.head.innerHTML = '<style>' + css + '</style>';
     win.document.body.innerHTML = '<div class="pip"><div class="pip-mode" id="pip-mode">Stopwatch</div><div class="pip-time" id="pip-time">00:00</div><div class="pip-row"><button id="pip-toggle" type="button">Start</button><button id="pip-stop" type="button">Stop</button></div></div>';
     Pip.els = {
