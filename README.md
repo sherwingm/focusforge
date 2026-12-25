@@ -56,7 +56,7 @@ FocusForge is installable as a PWA (Chrome → menu → **Add to Home screen / I
 | `make_icons.py` | Regenerates the icons |
 
 ## Roadmap (remaining)
-- One HTTPS app URL on free Cloudflare Pages (no GitHub): Supabase's domain forces `text/html` → `text/plain`, so it cannot serve the UI; Supabase remains the data-sync backend only.
+- ✅ Live at https://sherwingm.github.io/focusforge/ (public repo + GitHub Pages). `git push` redeploys; Supabase remains the data-sync backend only (its domain cannot serve HTML).
 - UI redesign to your taste.
 - More bundled ambient sounds (CC0 loops) and presets.
 - (Optional) Native Android app with auto-arming accessibility blocker — the PWA covers Android without it.

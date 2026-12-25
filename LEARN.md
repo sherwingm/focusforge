@@ -155,7 +155,7 @@ Result: conflict-free for append-only history — no "who wins," just a union of
 - `FocusForge.zip` rebuilt with sync configured
 
 **Pending:**
-1. **One URL for the UI via free Cloudflare Pages** (no GitHub): Supabase's domain refuses to render HTML from both Storage and Edge Functions (tested live), so the UI needs a real static host. Needs your Cloudflare Account ID + API token. Then any change I deploy reaches every device on reload. Supabase stays purely for data sync.
+1. ✅ **One URL for the UI: https://sherwingm.github.io/focusforge/** — public GitHub repo + GitHub Pages. Supabase's domain refuses to render HTML from both Storage and Edge Functions (tested live), so GitHub serves the UI and `git push` redeploys it to every device on reload. Supabase stays purely for data sync.
 2. **UI redesign** — the whole point of the next session.
 
 **Your data never leaves your browser/device unless you use Supabase sync, and even then it's locked to your private Sync Code.**
