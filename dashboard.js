@@ -151,29 +151,29 @@ function renderDashboard(store){
         '<div class="xpbar"><i style="width:' + Math.min(100, Math.round(s.xp / s.nextXp * 100)) + '%"></i></div>') +
     '</div>';
 
-  /* heatmap + bars row */
-  html += '<div class="dash-grid">';
-  html += '<div class="block">' +
-    '<div class="block-head"><h3>Focus heatmap</h3><span class="sub">last 12 months</span></div>' +
+  /* heatmap full-width (whole year, no sideways scroll), then donut + bars, then hours */
+  html += '<div class="block" style="margin-bottom:12px">' +
+    '<div class="block-head"><h3>Focus heatmap</h3><span class="sub">full year · click a day</span></div>' +
     heatmapHtml(store, s) + '</div>';
-  html += '<div class="block">' +
-    '<div class="block-head"><h3>By subject</h3><span class="sub">all time</span></div>' +
-    donutHtml(s) + '</div>';
-  html += '</div>';
 
   html += '<div class="dash-grid">';
   html += '<div class="block">' +
+    '<div class="block-head"><h3>By subject</h3><span class="sub">all time</span></div>' +
+    donutHtml(s) + '</div>';
+  html += '<div class="block">' +
     '<div class="block-head"><h3>Last 30 days</h3><span class="sub">daily focus time</span></div>' +
     bars30Html(store, s) + '</div>';
-  html += '<div class="block">' +
+  html += '</div>';
+
+  html += '<div class="block" style="margin-bottom:12px">' +
     '<div class="block-head"><h3>Focus by hour</h3><span class="sub">when you study</span></div>' +
     hoursHtml(s) + '</div>';
-  html += '</div>';
 
   /* history */
   html += historyHtml(store, s);
 
   root.innerHTML = html;
+  bindHeatmap(store);
   bindHistorySelect(store);
 }
 
@@ -184,58 +184,112 @@ function kpi(lbl, ico, val, sub, cls){
     '<div class="sub">' + sub + '</div></div>';
 }
 
+var hmYearState = null;
+var hmSummaryPlain = '';
+function hmMinYear(s){
+  var min = null;
+  Object.keys(s.days).forEach(function(k){ var y = parseInt(k.slice(0, 4), 10); if (y && (!min || y < min)) min = y; });
+  return min || new Date().getFullYear();
+}
 function heatmapHtml(store, s){
   var rh = store.settings.rolloverHour;
-  var today = new Date();
-  var daysBack = 370;
-  var start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysBack);
-  var shift = (start.getDay() + 6) % 7; // back to Monday
-  start = new Date(start.getFullYear(), start.getMonth(), start.getDate() - shift);
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var curYear = today.getFullYear();
+  var minYear = hmMinYear(s);
+  var year = hmYearState || curYear;
+  if (year < minYear) year = minYear;
+  if (year > curYear) year = curYear;
+  hmYearState = year;
 
-  var cols = [], d = new Date(start), yearSec = 0;
-  var nowEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  while (d < nowEnd) {
-    var colDays = [], has = false;
-    for (var i = 0; i < 7; i++) {
-      var dd = new Date(d);
-      var k = dayKey(dd.getTime(), rh);
-      var info = s.days[k];
-      var min = info ? info.sec / 60 : 0;
-      if (dd <= today) yearSec += info ? info.sec : 0;
-      var cls = min <= 0 ? '' : (min < 30 ? 'hm-c1' : (min < 60 ? 'hm-c2' : (min < 120 ? 'hm-c3' : 'hm-c4')));
-      var tip = dd.toDateString().slice(4) + (info ? ' — ' + hm(info.sec) + ' · ' + info.n + ' session' + (info.n > 1 ? 's' : '') : ' — no focus');
-      if (dd <= today) {
-        colDays.push('<div class="hm-cell ' + cls + '" data-tip="' + escapeHtml(tip) + '"></div>');
-        has = true;
-      }
-      d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-    }
-    if (has) {
-      cols.push('<div class="hm-col">' + colDays.join('') + '</div>');
-    }
-  }
-  // month labels: show the month on its first full column
+  var jan1 = new Date(year, 0, 1);
+  var shift = (jan1.getDay() + 6) % 7; // Monday of week 1
+  var start = new Date(year, 0, 1 - shift);
+  var dec31 = new Date(year, 11, 31);
+  var weeks = Math.ceil((((dec31 - start) / 86400000) + 1) / 7);
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var monthsRow = '<div class="hm-months">';
-  var lastM = -1;
-  for (var c = 0; c < cols.length; c++) {
-    var dd2 = new Date(start.getFullYear(), start.getMonth(), start.getDate() + c * 7);
-    var show = (lastM !== -1 && dd2.getMonth() !== lastM);
-    monthsRow += '<span style="flex:1;min-width:14px">' + (show ? MONTHS[dd2.getMonth()] : '') + '</span>';
-    lastM = dd2.getMonth();
+
+  var cells = [], totalSec = 0, activeDays = 0, bestSec = 0, bestKey = '';
+  for (var w = 0; w < weeks; w++) {
+    for (var dow = 0; dow < 7; dow++) {
+      var dd = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + dow);
+      if (dd.getFullYear() !== year) continue;
+      var key = dd.getFullYear() + '-' + pad2(dd.getMonth() + 1) + '-' + pad2(dd.getDate());
+      var info = s.days[key];
+      var future = dd > today;
+      var min = info ? info.sec / 60 : 0;
+      if (!future && info) {
+        totalSec += info.sec;
+        if (info.sec > 0) activeDays++;
+        if (info.sec > bestSec) { bestSec = info.sec; bestKey = key; }
+      }
+      var cls = min <= 0 ? '' : (min < 30 ? ' hm-c1' : (min < 60 ? ' hm-c2' : (min < 120 ? ' hm-c3' : (min < 180 ? ' hm-c4' : ' hm-c5'))));
+      if (key === s.todayKey) cls += ' hm-today';
+      if (future) cls += ' hm-future';
+      var tip = dd.toDateString().slice(4) + (future ? ' — upcoming' : (info ? ' — ' + hm(info.sec) + ' · ' + info.n + ' session' + (info.n > 1 ? 's' : '') : ' — no focus'));
+      cells.push('<button type="button" class="hm-cell' + cls + '" style="grid-column:' + (w + 2) + ';grid-row:' + (dow + 2) + '" data-tip="' + escapeHtml(tip) + '" data-day="' + key + '" data-date="' + escapeHtml(dd.toDateString().slice(4)) + '" aria-label="' + escapeHtml(tip) + '"></button>');
+    }
   }
-  monthsRow += '</div>';
 
-  return '<div class="hm-wrap">' +
-    '<div style="padding-left:30px">' + monthsRow + '</div>' +
-    '<div style="display:flex">' +
-      '<div class="hm-days" style="width:30px"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div>' +
-      '<div class="hm">' + cols.join('') + '</div></div>' +
-    '<div class="hm-legend">less <div class="hm-cell"></div><div class="hm-cell hm-c1"></div><div class="hm-cell hm-c2"></div><div class="hm-cell hm-c3"></div><div class="hm-cell hm-c4"></div> more' +
-    '<span style="margin-left:auto">' + hm(yearSec) + ' in view</span></div>' +
-    '</div>';
+  var monthLabels = '';
+  for (var m = 0; m < 12; m++) {
+    var first = new Date(year, m, 1);
+    var wi = Math.floor(((first - start) / 86400000) / 7);
+    monthLabels += '<span class="hm-m" style="grid-column:' + (wi + 2) + ';grid-row:1">' + MONTHS[m] + '</span>';
+  }
+  var dayLabels = '';
+  [[0, 'Mon'], [2, 'Wed'], [4, 'Fri']].forEach(function(p){
+    dayLabels += '<span class="hm-dlab" style="grid-column:1;grid-row:' + (p[0] + 2) + '">' + p[1] + '</span>';
+  });
+
+  var board = '<div class="hm-board" style="grid-template-columns:28px repeat(' + weeks + ',minmax(0,1fr))">' + monthLabels + dayLabels + cells.join('') + '</div>';
+  var bestTxt = bestKey ? (' · best day ' + bestKey.slice(5) + ' — ' + hm(bestSec)) : '';
+  hmSummaryPlain = year + ' · ' + hm(totalSec) + ' total · ' + activeDays + ' active day' + (activeDays === 1 ? '' : 's') + bestTxt;
+  var summary = '<b>' + year + '</b> · ' + hm(totalSec) + ' total · ' + activeDays + ' active day' + (activeDays === 1 ? '' : 's') + bestTxt;
+  var nav = '<div class="hm-nav">' +
+    '<button type="button" class="minibtn" data-hm="-1"' + (year <= minYear ? ' disabled' : '') + ' title="Previous year">‹</button>' +
+    '<b>' + year + '</b>' +
+    '<button type="button" class="minibtn" data-hm="1"' + (year >= curYear ? ' disabled' : '') + ' title="Next year">›</button>' +
+    '<span class="sub">' + (year === curYear ? 'Jan 1 – today' : 'Jan 1 – Dec 31') + '</span></div>';
+  var legend = '<div class="hm-legend"><span>less</span>' +
+    '<span class="hm-cell" data-tip="No focus"></span>' +
+    '<span class="hm-cell hm-c1" data-tip="Under 30 min"></span>' +
+    '<span class="hm-cell hm-c2" data-tip="30–59 min"></span>' +
+    '<span class="hm-cell hm-c3" data-tip="1–2 hours"></span>' +
+    '<span class="hm-cell hm-c4" data-tip="2–3 hours"></span>' +
+    '<span class="hm-cell hm-c5" data-tip="3+ hours"></span>' +
+    '<span>more</span>' +
+    '<span class="hm-todaymark"><i></i>today</span>' +
+    '<span style="margin-left:auto">' + hm(totalSec) + ' in ' + year + '</span></div>';
+
+  return '<div class="hm-wrap">' + nav + board +
+    '<div class="hm-detail" id="hm-detail">' + summary + '</div>' + legend + '</div>';
 }
-
+function bindHeatmap(store){
+  document.querySelectorAll('[data-hm]').forEach(function(b){
+    b.addEventListener('click', function(){
+      if (b.disabled) return;
+      hmYearState = (hmYearState || new Date().getFullYear()) + parseInt(b.getAttribute('data-hm'), 10);
+      renderDashboard(store);
+    });
+  });
+  var board = document.querySelector('.hm-board');
+  if (!board) return;
+  board.addEventListener('click', function(e){
+    var cell = e.target.closest ? e.target.closest('.hm-cell[data-day]') : null;
+    if (!cell) return;
+    var detail = document.getElementById('hm-detail');
+    if (!detail) return;
+    if (cell.classList.contains('selected')) {
+      cell.classList.remove('selected');
+      detail.textContent = hmSummaryPlain;
+      return;
+    }
+    board.querySelectorAll('.hm-cell.selected').forEach(function(c){ c.classList.remove('selected'); });
+    cell.classList.add('selected');
+    var rest = (cell.getAttribute('data-tip') || '').split(' — ')[1] || '';
+    detail.innerHTML = '<b>' + escapeHtml(cell.getAttribute('data-date') || '') + '</b> · ' + escapeHtml(rest);
+  });
+}
 function donutHtml(s){
   var names = Object.keys(s.tagSec).sort(function(a, b){ return s.tagSec[b] - s.tagSec[a]; });
   var total = s.total || 1;
