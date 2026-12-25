@@ -76,7 +76,7 @@ function toast(msg){
 }
 
 /* ================= timer engine ================= */
-var R = { mode: 'focus', status: 'idle', endsAt: 0, startMs: 0, pausedMs: 0, pausedAt: 0, plannedSec: 25 * 60 };
+var R = { mode: 'stopwatch', status: 'idle', endsAt: 0, startMs: 0, pausedMs: 0, pausedAt: 0, plannedSec: 0 };
 
 function modeSeconds(m){
   if (m === 'short') return store.settings.shortMin * 60;
@@ -116,6 +116,7 @@ function updateTimeDisplay(){
   el.classList.toggle('paused', R.status === 'paused');
   var phase = R.mode === 'short' ? 'Short break' : R.mode === 'long' ? 'Long break' : R.mode === 'focus' ? 'Focus' : 'Stopwatch';
   document.title = (R.status === 'running' || R.status === 'paused' ? txt + ' · ' : '') + phase + ' — FocusForge';
+  syncPip();
 }
 
 var tickTimer = setInterval(function(){
@@ -627,6 +628,7 @@ document.getElementById('btn-start').addEventListener('click', function(){
   else startTimer();
 });
 document.getElementById('btn-stop').addEventListener('click', function(){ stopTimer(true); renderAll(); });
+document.getElementById('btn-pip').addEventListener('click', function(){ openPip(false); });
 document.getElementById('btn-skip').addEventListener('click', function(){ skip(); renderAll(); });
 document.getElementById('btn-seed-import').addEventListener('click', importSeed);
 document.getElementById('btn-seed-settings').addEventListener('click', importSeed);
@@ -800,7 +802,61 @@ document.getElementById('btn-clear').addEventListener('click', function(e){
   }
 });
 
-/* init */
+/* ================= pop-out mini timer (Document PiP) =================
+   Small always-on-top window that keeps running when you switch to another
+   tab or another app. The main-window tick (250ms) mirrors into it via syncPip(). */
+var Pip = { win: null, els: null };
+function pipSupported(){ return 'documentPictureInPicture' in window; }
+function syncPip(){
+  if (!Pip.win || Pip.win.closed || !Pip.els) return;
+  var phase = R.mode === 'short' ? 'Short break' : R.mode === 'long' ? 'Long break' : R.mode === 'focus' ? 'Focus' : 'Stopwatch';
+  Pip.els.mode.textContent = phase + (R.status === 'paused' ? ' · paused' : R.status === 'running' ? '' : ' · ready');
+  Pip.els.time.textContent = document.getElementById('time-display').textContent;
+  Pip.els.toggle.textContent = R.status === 'running' ? 'Pause' : (R.status === 'paused' ? 'Resume' : 'Start');
+}
+function openPip(fromAuto){
+  if (!pipSupported()) { if (!fromAuto) toast('Pop-out mini timer needs Chrome on desktop'); return Promise.resolve(false); }
+  if (Pip.win && !Pip.win.closed) { try { Pip.win.focus(); } catch (e) {} return Promise.resolve(true); }
+  return window.documentPictureInPicture.requestWindow({ width: 280, height: 190 }).then(function(win){
+    Pip.win = win;
+    var css = 'body{margin:0;background:#0b0e14;color:#e6eaf2;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;height:100vh;display:flex}' +
+      '.pip{margin:auto;text-align:center}' +
+      '.pip-mode{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8b94a7}' +
+      '.pip-time{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:46px;font-weight:700;margin:4px 0 12px}' +
+      '.pip-row{display:flex;gap:8px;justify-content:center}' +
+      '.pip button{font:inherit;font-size:13px;padding:7px 16px;border-radius:9px;border:1px solid #2d3548;background:#161b26;color:#8b94a7;cursor:pointer}' +
+      '.pip button:hover{color:#e6eaf2}' +
+      '#pip-toggle{background:#4a83ff;border-color:#4a83ff;color:#fff;font-weight:600}';
+    win.document.head.innerHTML = '<style>' + css + '</style>';
+    win.document.body.innerHTML = '<div class="pip"><div class="pip-mode" id="pip-mode">Stopwatch</div><div class="pip-time" id="pip-time">00:00</div><div class="pip-row"><button id="pip-toggle" type="button">Start</button><button id="pip-stop" type="button">Stop</button></div></div>';
+    Pip.els = {
+      mode: win.document.getElementById('pip-mode'),
+      time: win.document.getElementById('pip-time'),
+      toggle: win.document.getElementById('pip-toggle'),
+      stop: win.document.getElementById('pip-stop')
+    };
+    Pip.els.toggle.onclick = function(){ if (R.status === 'running') pauseTimer(); else if (R.status === 'paused') resumeTimer(); else startTimer(); syncPip(); };
+    Pip.els.stop.onclick = function(){ stopTimer(true); renderAll(); syncPip(); };
+    win.addEventListener('pagehide', function(){
+      Pip.win = null; Pip.els = null;
+      var b = document.getElementById('btn-pip'); if (b) b.classList.remove('on');
+    });
+    var btn = document.getElementById('btn-pip'); if (btn) btn.classList.add('on');
+    syncPip();
+    return true;
+  }).catch(function(){
+    if (!fromAuto) toast('Could not open the pop-out timer here');
+    return false;
+  });
+}
+/* Switching away mid-session: try to pop the mini timer out automatically.
+   (Chrome may require a click first — the ⧉ Mini button always works.) */
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden && R.status !== 'idle') openPip(true);
+});
+
+/* init — Stopwatch is the default mode every time the app opens */
+setMode('stopwatch');
 renderAll();
 syncControls();
 renderYt();
