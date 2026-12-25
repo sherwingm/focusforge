@@ -89,10 +89,9 @@ function setMode(m){
   R.mode = m;
   R.plannedSec = modeSeconds(m);
   document.querySelectorAll('#mode-row .mode').forEach(function(b){ b.classList.toggle('active', b.dataset.mode === m); });
-  document.getElementById('quick-row').querySelectorAll('button').forEach(function(b){ b.disabled = (m === 'stopwatch'); });
   var ring = document.getElementById('ring-progress');
   if (ring) ring.setAttribute('class', 'ring-progress ' + modeColor());
-  updateTimeDisplay();
+  syncControls();
 }
 function fmt(sec){
   sec = Math.max(0, Math.round(sec));
@@ -173,14 +172,14 @@ function focusedSoFar(){
   return Math.max(0, (now - R.startMs - paused) / 1000);
 }
 function remaining(){
-  return (R.endsAt - Date.now()) / 1000;
+  return (R.endsAt - (R.status === 'paused' ? R.pausedAt : Date.now())) / 1000;
 }
 function updateTimeDisplay(){
   var el = document.getElementById('time-display');
   var txt;
   if (R.status === 'idle') txt = fmt(R.mode === 'stopwatch' ? 0 : R.plannedSec);
   else if (R.mode === 'stopwatch') txt = '+' + fmt(focusedSoFar());
-  else txt = fmt(R.status === 'running' ? remaining() : remaining());
+  else txt = fmt(remaining());
   el.textContent = txt;
   el.classList.toggle('paused', R.status === 'paused');
   var phase = R.mode === 'short' ? 'Short break' : R.mode === 'long' ? 'Long break' : R.mode === 'focus' ? 'Focus' : 'Stopwatch';
@@ -312,6 +311,7 @@ function syncControls(){
   var btnStop = document.getElementById('btn-stop');
   var btnSkip = document.getElementById('btn-skip');
   var running = R.status === 'running', paused = R.status === 'paused';
+  document.getElementById('quick-row').hidden = R.mode === 'stopwatch';
   btnStart.textContent = running ? 'Pause' : (paused ? 'Resume' : 'Start');
   btnStop.classList.toggle('hidden', R.status === 'idle');
   btnSkip.style.visibility = R.status === 'idle' ? 'hidden' : 'visible';

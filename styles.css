@@ -47,6 +47,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 input[type=color]{width:34px;height:32px;padding:2px;cursor:pointer;border:none;background:none}
 a{color:var(--emerald)}
 .hidden{display:none!important}
+[hidden]{display:none!important}
 
 /* ---- Cards ---- */
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-1)}
@@ -92,7 +93,7 @@ main{max-width:1180px;margin:0 auto;padding:26px 20px 90px}
 .mode:disabled{opacity:.45;cursor:not-allowed}
 
 /* Timer display + ring */
-.timer-wrap{position:relative;width:260px;height:260px;margin:0 auto 16px}
+.timer-wrap{position:relative;width:min(260px,100%);aspect-ratio:1;margin:0 auto 12px}
 .time-display{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:clamp(40px,10vw,72px);font-weight:600;line-height:1;letter-spacing:-.01em;color:var(--text)}
 .time-display.paused{color:var(--text-muted)}
 .timer-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
@@ -101,7 +102,7 @@ main{max-width:1180px;margin:0 auto;padding:26px 20px 90px}
 .timer-ring .ring-progress{stroke:#3ecf8e;filter:drop-shadow(0 0 10px rgba(62,207,142,0.3))}
 .timer-ring .ring-progress.paused{stroke:#64748b;filter:none}
 .timer-ring .ring-progress.calm{stroke:#bc13fe;filter:drop-shadow(0 0 12px rgba(188,19,254,0.4))}
-.mode-indicator{position:absolute;bottom:-28px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)}
+.mode-indicator{margin-bottom:16px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)}
 .mode-indicator.active{color:var(--emerald)}
 .mode-indicator.calm{color:#c084fc}
 
