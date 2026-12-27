@@ -2,6 +2,7 @@
 'use strict';
 
 var LS_KEY = 'focusforge_v1';
+var TIMER_KEY = 'focusforge_timer_v1';
 
 function defaultStore(){
   return {
@@ -69,10 +70,51 @@ function loadStore(){
   return fresh;
 }
 var store = loadStore();
+function sessionFp(s){
+  return s.fp || hash(s.st + '|' + s.en + '|' + s.dur + '|' + (s.tagId || '') + '|' + (s.type || ''));
+}
+/* Pull in sessions/tasks/tags written by another tab or by a earlier page instance,
+   so a stale tab can never overwrite a freshly recorded session. */
+function absorbFromStorage(){
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+    var latest = JSON.parse(raw);
+    if (!latest || latest.v !== 1 || !latest.sessions) return false;
+    var haveId = {}, haveFp = {}, tagIds = {}, changed = false;
+    store.sessions.forEach(function(s){
+      if (s.id) haveId[s.id] = 1;
+      haveFp[sessionFp(s)] = 1;
+    });
+    store.tags.forEach(function(t){ tagIds[t.id] = 1; });
+    (latest.tags || []).forEach(function(t){
+      if (t && t.id && !tagIds[t.id]) { store.tags.push(t); tagIds[t.id] = 1; changed = true; }
+    });
+    (latest.tasks || []).forEach(function(t){
+      if (t && t.id && !store.tasks.some(function(x){ return x.id === t.id; })) { store.tasks.push(t); changed = true; }
+    });
+    (latest.sessions || []).forEach(function(s){
+      if (!s) return;
+      var k = sessionFp(s);
+      if ((s.id && haveId[s.id]) || haveFp[k]) return;
+      store.sessions.push(s);
+      if (s.id) haveId[s.id] = 1;
+      haveFp[k] = 1;
+      changed = true;
+    });
+    if (changed) store.sessions.sort(function(a, b){ return a.st - b.st; });
+    return changed;
+  } catch (e) { return false; }
+}
 function save(){
+  absorbFromStorage();
   try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch (e) {}
   refreshPills();
 }
+window.addEventListener('storage', function(e){
+  if (e.key !== LS_KEY || !e.newValue) return;
+  if (absorbFromStorage()) renderAll();
+});
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
 function hash(s){ var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36); }
@@ -83,7 +125,46 @@ function toast(msg){
 }
 
 /* ================= timer engine ================= */
-var R = { mode: 'stopwatch', status: 'idle', endsAt: 0, startMs: 0, pausedMs: 0, pausedAt: 0, plannedSec: 0 };
+var R = { mode: 'stopwatch', status: 'idle', endsAt: 0, startMs: 0, pausedMs: 0, pausedAt: 0, plannedSec: 0, tagId: '', taskId: '' };
+
+/* Persist the live timer so a reload, closing the tab/app or a phone killing the
+   PWA in the background never loses an in-progress session. */
+function saveTimerState(){
+  try {
+    if (R.status === 'idle') { localStorage.removeItem(TIMER_KEY); return; }
+    localStorage.setItem(TIMER_KEY, JSON.stringify({
+      mode: R.mode, status: R.status, endsAt: R.endsAt, startMs: R.startMs,
+      pausedMs: R.pausedMs, pausedAt: R.pausedAt, plannedSec: R.plannedSec,
+      tagId: R.tagId || '', taskId: R.taskId || ''
+    }));
+  } catch (e) {}
+}
+function restoreTimerState(){
+  try {
+    var raw = localStorage.getItem(TIMER_KEY);
+    if (!raw) return false;
+    var t = JSON.parse(raw);
+    if (!t || ['stopwatch', 'focus', 'short', 'long'].indexOf(t.mode) < 0) return false;
+    if (t.status !== 'running' && t.status !== 'paused') return false;
+    if (!(t.startMs > 0)) return false;
+    R.mode = t.mode;
+    R.status = t.status;
+    R.startMs = +t.startMs || 0;
+    R.pausedMs = +t.pausedMs || 0;
+    R.pausedAt = +t.pausedAt || 0;
+    R.plannedSec = +t.plannedSec || modeSeconds(t.mode);
+    R.endsAt = +t.endsAt || (R.mode !== 'stopwatch' ? R.startMs + R.plannedSec * 1000 + R.pausedMs : 0);
+    R.tagId = typeof t.tagId === 'string' ? t.tagId : '';
+    R.taskId = typeof t.taskId === 'string' ? t.taskId : '';
+    if (R.status === 'paused' && !R.pausedAt) R.pausedAt = Date.now();
+    return true;
+  } catch (e) { return false; }
+}
+/* elapsed seconds, never longer than the planned focus/break length for timers */
+function sessionElapsed(){
+  var f = focusedSoFar();
+  return R.mode === 'stopwatch' ? f : Math.min(f, R.plannedSec);
+}
 
 function modeSeconds(m){
   if (m === 'short') return store.settings.shortMin * 60;
@@ -226,6 +307,10 @@ var tickTimer = setInterval(function(){
 
 function startTimer(){
   if (R.status === 'paused') { resumeTimer(); return; }
+  var tagSel = document.getElementById('tag-select');
+  var taskSel = document.getElementById('task-select');
+  R.tagId = tagSel ? tagSel.value : '';
+  R.taskId = taskSel ? taskSel.value : '';
   R.status = 'running';
   R.startMs = Date.now(); R.pausedMs = 0; R.pausedAt = 0;
   if (R.mode !== 'stopwatch') R.endsAt = Date.now() + R.plannedSec * 1000;
@@ -249,10 +334,10 @@ function resumeTimer(){
 }
 function stopTimer(record){
   if (R.status === 'idle') return;
-  var focused = focusedSoFar();
+  var focused = sessionElapsed();
   var wasMode = R.mode;
   if (record && focused >= 10) addSession(Math.round(focused), false, Math.round(R.plannedSec));
-  R.status = 'idle'; R.pausedAt = 0; R.pausedMs = 0;
+  R.status = 'idle'; R.pausedAt = 0; R.pausedMs = 0; R.tagId = ''; R.taskId = '';
   R.plannedSec = modeSeconds(wasMode);
   syncControls();
   unblockNow();
@@ -260,9 +345,9 @@ function stopTimer(record){
 }
 function skip(){
   if (R.status === 'idle') { advancePhase(false); return; }
-  var focused = focusedSoFar();
+  var focused = sessionElapsed();
   if (focused >= 10) addSession(Math.round(focused), false, Math.round(R.plannedSec));
-  R.status = 'idle'; R.pausedAt = 0; R.pausedMs = 0;
+  R.status = 'idle'; R.pausedAt = 0; R.pausedMs = 0; R.tagId = ''; R.taskId = '';
   advancePhase(false);
 }
 function advancePhase(startIt){
@@ -286,13 +371,14 @@ function advancePhase(startIt){
   if (startIt && R.mode === 'focus') blockNow();
 }
 function naturalEnd(){
-  var focused = focusedSoFar();
+  var planned = R.plannedSec;
   var wasMode = R.mode;
-  R.status = 'idle'; R.pausedAt = 0; R.pausedMs = 0;
+  R.status = 'idle'; R.pausedAt = 0; R.pausedMs = 0; R.tagId = ''; R.taskId = '';
   unblockNow();
   chime();
   if (wasMode === 'focus') {
-    addSession(Math.max(Math.round(focused), 1), true, Math.round(R.plannedSec));
+    // A focus timer ends at its planned length, no matter how long the tab slept.
+    addSession(Math.max(Math.round(planned), 1), true, Math.round(planned));
     store.cycle++;
     notify('Focus session complete 🎉', 'Time for a break.');
     advancePhase(store.settings.autoBreak);
@@ -305,7 +391,7 @@ function naturalEnd(){
   save();
   renderAll();
   updateRing();
-  if (wasMode === 'focus' && focused > 0) confettiBurst();
+  if (wasMode === 'focus') confettiBurst();
 }
 function updateCycleHint(){
   var el = document.getElementById('cycle-hint');
@@ -327,13 +413,14 @@ function syncControls(){
   document.getElementById('task-select').disabled = running || paused;
   updateTimeDisplay();
   if (R.status === 'idle') updateCycleHint();
+  saveTimerState();
 }
 
 function addSession(focusedSec, completed, plannedSec){
   var tagSel = document.getElementById('tag-select');
   var taskSel = document.getElementById('task-select');
-  var tagId = tagSel ? tagSel.value : '';
-  var taskId = taskSel ? taskSel.value : '';
+  var tagId = R.tagId || (tagSel ? tagSel.value : '');
+  var taskId = R.taskId || (taskSel ? taskSel.value : '');
   var s = {
     id: uid(),
     st: R.startMs || (Date.now() - focusedSec * 1000),
@@ -830,6 +917,7 @@ document.getElementById('quick-row').addEventListener('click', function(e){
   if (R.status === 'paused') R.endsAt = R.startMs + R.plannedSec * 1000 + R.pausedMs;
   if (R.status === 'running' && R.mode === 'focus') blockNow();
   updateTimeDisplay();
+  saveTimerState();
   toast('+' + mins + ' min');
 });
 document.getElementById('btn-start').addEventListener('click', function(){
@@ -1002,7 +1090,10 @@ document.getElementById('btn-clear').addEventListener('click', function(e){
   var b = e.target;
   if (b.dataset.armed) {
     localStorage.removeItem(LS_KEY);
+    localStorage.removeItem(TIMER_KEY);
     store = defaultStore();
+    R.status = 'idle'; R.pausedAt = 0; R.pausedMs = 0; R.tagId = ''; R.taskId = '';
+    syncControls();
     delete b.dataset.armed; b.textContent = 'Clear all data';
     renderAll();
     toast('All data cleared');
@@ -1068,10 +1159,32 @@ document.addEventListener('visibilitychange', function(){
   if (document.hidden && R.status !== 'idle') openPip(true);
 });
 
-/* init — Stopwatch is the default mode every time the app opens */
+/* init — restore an in-progress timer (survives reload / closing the app);
+   otherwise Stopwatch is the default mode every time the app opens */
+var _timerRestored = restoreTimerState();
+if (!_timerRestored) {
+  setMode('stopwatch');
+} else {
+  document.querySelectorAll('#mode-row .mode').forEach(function(b){ b.classList.toggle('active', b.dataset.mode === R.mode); });
+  var _ring = document.getElementById('ring-progress');
+  if (_ring) _ring.setAttribute('class', 'ring-progress ' + modeColor());
+}
 confettiInit();
-setMode('stopwatch');
 renderAll();
+if (_timerRestored) {
+  var _tsel = document.getElementById('tag-select'), _tksel = document.getElementById('task-select');
+  function _hasOpt(sel, val){
+    return !!(sel && val && val !== 'none' && Array.prototype.some.call(sel.options, function(o){ return o.value === val; }));
+  }
+  if (_hasOpt(_tsel, R.tagId)) _tsel.value = R.tagId;
+  if (_hasOpt(_tksel, R.taskId)) _tksel.value = R.taskId;
+  if (R.status === 'running' && R.mode === 'focus') blockNow();
+  updateShieldPill();
+  var _tm = R.mode === 'stopwatch'
+    ? 'Stopwatch is still running — press Stop to log it'
+    : 'Timer restored — still ' + (R.status === 'running' ? 'running' : 'paused');
+  setTimeout(function(){ toast(_tm); }, 500);
+}
 syncControls();
 renderYt();
 if (store._autoImported) {

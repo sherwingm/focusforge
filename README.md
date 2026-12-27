@@ -31,14 +31,14 @@ FocusForge is installable as a PWA (Chrome → menu → **Add to Home screen / I
 **Settings → Data → Export data / sync file (JSON)** on one device → **Merge from another device (JSON)** on the other. Idempotent and never loses rows (deduplicated by fingerprint).
 
 ## What's inside
-- **Timer**: Focus / Short / Long / Stopwatch, +1/+5/+10 quick-add, auto-start options, chime + desktop notifications.
+- **Timer**: Focus / Short / Long / Stopwatch, +1/+5/+10 quick-add, auto-start options, chime + desktop notifications. The running timer is saved continuously, so a reload, closing the app or a phone killing the tab resumes it — a stopped session is never lost.
 - **Dashboard** (100% free): today vs yesterday, last 7 days, this month vs last month, current/best streak, best day, total focus, level & XP, 12-month heatmap, per-subject donut, last-30-days bars, focus-by-hour, day-by-day history with month picker.
 - **Tasks**: with tags, estimated pomodoros, +1 logging.
 - **Ambient**: white/pink/brown noise sliders + YouTube/playlist embed.
 - **Streaks use "study days"**: days roll over at 03:00 by default (Settings), so 1 a.m. sessions count to the evening before.
 
 ## Your data
-- Stored in this browser's localStorage (key `focusforge_v1`).
+- Stored in this browser's localStorage (key `focusforge_v1`; the live timer state is in `focusforge_timer_v1` and is added to sessions only when you stop/finish it).
 - **Export data / sync file (JSON)**, **Export sessions (CSV)**, **Merge from another device (JSON)** in Settings.
 - `seed-data.js` contains your StudyFoc.us history (exported from their API). Safe to delete after importing.
 
