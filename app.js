@@ -3,6 +3,7 @@
 
 var LS_KEY = 'focusforge_v1';
 var TIMER_KEY = 'focusforge_timer_v1';
+var APP_BUILD = '2026-12-28.2';
 
 function defaultStore(){
   return {
@@ -864,6 +865,8 @@ function renderSettings(){
     store.sessions.length + ' sessions · ' + hm(sec) + ' of focus · ' + store.tasks.length + ' tasks · ' + store.tags.length + ' tags stored in this browser.';
   var summary = seedSummary();
   document.getElementById('btn-seed-settings').style.display = summary ? '' : 'none';
+  var buildEl = document.getElementById('app-build');
+  if (buildEl) buildEl.textContent = 'App build ' + APP_BUILD + (navigator.serviceWorker && navigator.serviceWorker.controller ? ' · offline cache active' : ' · no offline cache yet');
 }
 function renderSeedBanner(){
   var banner = document.getElementById('seed-banner');

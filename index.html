@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="icon" href="icon-192.png"/>
 <link rel="apple-touch-icon" href="icon-192.png"/>
-<link rel="stylesheet" href="styles.css"/>
+<link rel="stylesheet" href="styles.css?v=12"/>
 </head>
 <body>
 <div class="mesh"></div>
@@ -149,6 +149,7 @@
       <div class="card data-card">
         <h3>Data — local, yours, exportable</h3>
         <p class="muted" id="data-info"></p>
+        <p class="muted" id="app-build"></p>
         <div class="btn-col">
           <button id="btn-seed-settings" class="ghost">Import StudyFoc history</button>
           <button id="btn-export-json" class="ghost">Export data / sync file (JSON)</button>
@@ -214,16 +215,23 @@
 <div class="toast" id="toast"></div>
 <canvas id="confetti"></canvas>
 
-<script src="seed-data.js"></script>
-<script src="supabase-config.js"></script>
-<script src="sync.js"></script>
-<script src="dashboard.js"></script>
-<script src="app.js"></script>
-<script src="supabase-sync.js"></script>
+<script src="seed-data.js?v=12"></script>
+<script src="supabase-config.js?v=12"></script>
+<script src="sync.js?v=12"></script>
+<script src="dashboard.js?v=12"></script>
+<script src="app.js?v=12"></script>
+<script src="supabase-sync.js?v=12"></script>
 <script>
 if ('serviceWorker' in navigator) {
+  var _hadSw = !!navigator.serviceWorker.controller, _swReloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    // A new app version just took over — reload once so the page runs the new build.
+    if (_hadSw && !_swReloading) { _swReloading = true; location.reload(); }
+  });
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () { /* file:// has no SW — app still works */ });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      try { reg.update(); } catch (e) {}
+    }).catch(function () { /* file:// has no SW — app still works */ });
   });
 }
 </script>
