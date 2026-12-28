@@ -1,6 +1,6 @@
 /* FocusForge service worker — network-first so UI redeploys apply on reload,
    cache fallback so the installed PWA still opens offline. */
-var CACHE = 'focusforge-v10'; // bump when CORE changes
+var CACHE = 'focusforge-v11'; // bump when CORE changes
 var CORE = [
   './',
   './index.html',
