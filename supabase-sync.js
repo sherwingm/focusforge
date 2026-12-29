@@ -37,7 +37,11 @@
     }).then(function(r){
       if (!r.ok) return r.text().then(function(t){ throw new Error(r.status + ' ' + t.slice(0, 160)); });
       if (r.status === 204) return null;
-      return r.json();
+      // PostgREST returns 201 with an empty body unless return=representation is asked for.
+      return r.text().then(function(t){
+        if (!t) return null;
+        try { return JSON.parse(t); } catch (e) { return null; }
+      });
     });
   }
 
