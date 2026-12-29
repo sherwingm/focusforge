@@ -20,12 +20,12 @@ Now starting a Focus session automatically arms the blocker; Pause, Stop, Break,
 ## Phone + PC (Android)
 FocusForge is installable as a PWA (Chrome → menu → **Add to Home screen / Install app**), so it works full-screen offline on Android too.
 
-### Automatic cross-device sync (Supabase, free)
+### Automatic cross-device sync (Supabase, free, zero setup)
 1. Run `supabase-setup.sql` once in Supabase SQL Editor (creates `ff_sync` table + RLS + `focusforge` bucket).
-2. On your first device: **Settings → Cross-device sync → Create / rotate sync code**.
-3. On your other device: open the generated `?sync=<code>` link, or paste the code into **Link**.
-4. Both devices merge automatically every 30 seconds, on focus/reopen, and on every local change. Offline works normally; changes merge on reconnect.
-5. Your data is protected by the private Sync Code (`x-ff-code` + RLS) — the public anon key alone cannot read it.
+2. `supabase-config.js` ships a built-in shared `defaultSyncCode`. Every device (phone PWA, laptop Chrome/Edge) uses it automatically — no links, codes or buttons to press.
+3. Devices merge automatically every 30 seconds, on focus/reopen, and on every local change. Offline works normally; changes merge on reconnect.
+4. The app also checks `sw.js` for a newer deploy when it resumes (and every 5 minutes while open); when a new bundled-history session is pushed, the app reloads itself once and merges it. **Settings → Data → Refresh app** forces this manually if ever needed.
+5. Your data is protected by the private Sync Code (`x-ff-code` + RLS); you can still create a personal code via **Create / rotate sync code**, which overrides the built-in one on that device.
 
 ### Manual file merge (still available, no internet needed)
 **Settings → Data → Export data / sync file (JSON)** on one device → **Merge from another device (JSON)** on the other. Idempotent and never loses rows (deduplicated by fingerprint).

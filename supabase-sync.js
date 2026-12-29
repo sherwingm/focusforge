@@ -7,7 +7,11 @@
   var URL_ = (cfg.url || '').replace(/\/+$/, '');
   var KEY = cfg.anonKey || '';
   var Ready = !!(URL_ && KEY);
-  var Code = localStorage.getItem('focusforge_sync_code') || '';
+  var DefaultCode = cfg.defaultSyncCode || '';
+  // Zero-setup: when no code is stored yet, use the built-in shared code so
+  // every device syncs on its own — no links or codes to paste.
+  var Code = localStorage.getItem('focusforge_sync_code') || DefaultCode;
+  if (Code) { try { localStorage.setItem('focusforge_sync_code', Code); } catch (e) {} }
   var Status = 'off';
   var Busy = false, Timer = null, LastAt = 0;
   var POLL_MS = 30000;

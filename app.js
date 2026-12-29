@@ -3,8 +3,8 @@
 
 var LS_KEY = 'focusforge_v1';
 var TIMER_KEY = 'focusforge_timer_v1';
-var APP_BUILD = '2026-12-29.3';
-var APP_SW = 15; // keep in sync with CACHE in sw.js — used to detect newer deploys
+var APP_BUILD = '2026-12-29.4';
+var APP_SW = 16; // keep in sync with CACHE in sw.js — used to detect newer deploys
 
 function defaultStore(){
   return {
