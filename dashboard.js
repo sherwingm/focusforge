@@ -287,7 +287,7 @@ function heatmapHtml(store, s){
     '<b class="hm-year">' + year + '</b>' +
     '<button type="button" class="minibtn hm-arrow" data-hm="1"' + (year >= curYear ? ' disabled' : '') + ' title="Next year" aria-label="Next year">›</button>' +
     '<span class="sub">' + (year === curYear ? 'Jan 1 – today' : 'Jan 1 – Dec 31') + '</span>' +
-    legend + '</nav>';
+    legend + '</div>';
 
   return '<div class="hm-wrap">' +
     '<div class="block-head hm-head"><h3>Focus heatmap</h3><span class="sub">full year · hover or click a day</span></div>' +
@@ -427,7 +427,7 @@ function renderHistoryBody(store, month){
     var badge = d.abandoned ? ' <span class="badge abandoned">' + d.abandoned + ' abandoned</span>' : '';
     return '<tr><td>' + k.slice(8) + '</td><td class="num">' + d.n + badge + '</td><td class="num">' + hm(d.sec) + '</td><td style="white-space:nowrap">' + chips + '</td></tr>';
   }).join('');
-  return '<table><thead><tr><th>Day</th><th class="num">Sessions</th><th class="num">Focus</th><th>Tags</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  return '<div class="table-scroll"><table><thead><tr><th>Day</th><th class="num">Sessions</th><th class="num">Focus</th><th>Tags</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 function bindHistorySelect(store){
   var sel = document.getElementById('hist-month');

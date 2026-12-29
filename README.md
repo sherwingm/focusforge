@@ -4,7 +4,7 @@ A free, local-first Pomodoro timer + full analytics + session-triggered website 
 
 ## Quick start
 1. Open `index.html` in Chrome (double-click, or bookmark).
-2. First run automatically imports your bundled history (67 sessions · 73h 41m) — your Dashboard is ready immediately. To re-import later, use Settings → Data → Import StudyFoc history. Missed logging a session? Dashboard → **＋ Log past session** adds it manually (date, start time, duration, tag, note).
+2. First run automatically imports your bundled history (68 sessions · 74h 41m) — your Dashboard is ready immediately. To re-import later, use Settings → Data → Import StudyFoc history. Missed logging a session? Dashboard → **＋ Log past session** adds it manually (date, start time, duration, tag, note).
 3. Use the Timer, Dashboard, Tasks, Settings tabs.
 
 ## Install the session-triggered website blocker (one-time, ~1 min)
@@ -47,7 +47,7 @@ FocusForge is installable as a PWA (Chrome → menu → **Add to Home screen / I
 |---|---|
 | `index.html` | Main app |
 | `styles.css`, `app.js`, `dashboard.js`, `sync.js` | UI, timer engine, analytics, merge engine |
-| `seed-data.js` | Your bundled FocusForge/StudyFoc history (67 sessions) |
+| `seed-data.js` | Your bundled FocusForge/StudyFoc history (68 sessions) |
 | `supabase-config.js`, `supabase-sync.js` | Supabase URL/key + automatic cross-device sync |
 | `supabase-setup.sql` | One-time DB + read-only bucket setup |
 | `blocker-ext/` | Chrome Manifest V3 website blocker extension |

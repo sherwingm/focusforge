@@ -3,7 +3,7 @@
 
 var LS_KEY = 'focusforge_v1';
 var TIMER_KEY = 'focusforge_timer_v1';
-var APP_BUILD = '2026-12-28.2';
+var APP_BUILD = '2026-12-29.1';
 
 function defaultStore(){
   return {
