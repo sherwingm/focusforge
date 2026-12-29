@@ -3,7 +3,8 @@
 
 var LS_KEY = 'focusforge_v1';
 var TIMER_KEY = 'focusforge_timer_v1';
-var APP_BUILD = '2026-12-29.1';
+var APP_BUILD = '2026-12-29.2';
+var APP_SW = 14; // keep in sync with CACHE in sw.js — used to detect newer deploys
 
 function defaultStore(){
   return {
@@ -1160,6 +1161,51 @@ function openPip(fromAuto){
    (Chrome may require a click first — the ⧉ Mini button always works.) */
 document.addEventListener('visibilitychange', function(){
   if (document.hidden && R.status !== 'idle') openPip(true);
+});
+
+/* Self-update check: an installed PWA often resumes from memory without ever
+   navigating, so it would never see a deploy. On resume (and every few minutes
+   while visible) fetch sw.js with no-store and compare its cache version with
+   APP_SW. If the server has a newer build, reload with a cache-busting query. */
+var _updBusy = false;
+function checkForAppUpdate(){
+  if (_updBusy || !navigator.onLine) return;
+  _updBusy = true;
+  fetch('sw.js?chk=' + Date.now(), { cache: 'no-store' }).then(function(r){
+    return r.ok ? r.text() : '';
+  }).then(function(t){
+    var m = /focusforge-v(\d+)/.exec(t);
+    if (!m || +m[1] <= APP_SW) { setTimeout(function(){ _updBusy = false; }, 15000); return; }
+    location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+  }).catch(function(){ _updBusy = false; });
+}
+document.addEventListener('visibilitychange', function(){
+  if (!document.hidden) setTimeout(checkForAppUpdate, 1200);
+});
+window.addEventListener('pageshow', function(e){ if (e.persisted) setTimeout(checkForAppUpdate, 800); });
+window.addEventListener('online', checkForAppUpdate);
+setInterval(function(){ if (!document.hidden) checkForAppUpdate(); }, 5 * 60 * 1000);
+
+/* Manual refresh: drop offline caches + worker, reload with a fresh URL.
+   Keeps your sessions (localStorage) intact. */
+document.getElementById('btn-force-refresh').addEventListener('click', function(){
+  toast('Refreshing app…');
+  var jobs = [];
+  try {
+    if (window.caches) jobs.push(caches.keys().then(function(ks){
+      return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+    }));
+  } catch (e) {}
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+        return Promise.all(rs.map(function(r){ return r.unregister(); }));
+      }));
+    }
+  } catch (e) {}
+  Promise.all(jobs).catch(function(){}).then(function(){
+    location.replace(location.pathname + '?v=' + Date.now());
+  });
 });
 
 /* init — restore an in-progress timer (survives reload / closing the app);

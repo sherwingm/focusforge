@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest"/>
 <link rel="icon" href="icon-192.png"/>
 <link rel="apple-touch-icon" href="icon-192.png"/>
-<link rel="stylesheet" href="styles.css?v=13"/>
+<link rel="stylesheet" href="styles.css?v=14"/>
 </head>
 <body>
 <div class="mesh"></div>
@@ -158,6 +158,7 @@
           <input type="file" id="file-json" accept=".json,application/json" hidden/>
           <input type="file" id="file-merge" accept=".json,application/json" hidden/>
           <button id="btn-export-csv" class="ghost">Export sessions (CSV)</button>
+          <button id="btn-force-refresh" class="ghost" type="button">Refresh app (check for updates)</button>
           <button id="btn-clear" class="ghost danger">Clear all data</button>
         </div>
       </div>
@@ -215,12 +216,12 @@
 <div class="toast" id="toast"></div>
 <canvas id="confetti"></canvas>
 
-<script src="seed-data.js?v=13"></script>
-<script src="supabase-config.js?v=13"></script>
-<script src="sync.js?v=13"></script>
-<script src="dashboard.js?v=13"></script>
-<script src="app.js?v=13"></script>
-<script src="supabase-sync.js?v=13"></script>
+<script src="seed-data.js?v=14"></script>
+<script src="supabase-config.js?v=14"></script>
+<script src="sync.js?v=14"></script>
+<script src="dashboard.js?v=14"></script>
+<script src="app.js?v=14"></script>
+<script src="supabase-sync.js?v=14"></script>
 <script>
 if ('serviceWorker' in navigator) {
   var _hadSw = !!navigator.serviceWorker.controller, _swReloading = false;
